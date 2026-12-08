@@ -1,0 +1,2843 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EFT WAREHOUSE SIMULATOR — 2.5D Real-Time Cloud V5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" async></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+    .rack-beam-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #c2410c, #f97316, #fb923c, #c2410c);
+      box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.08); border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 8px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.72); }
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(5px);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop { animation: popIn 0.16s ease-out forwards; }
+    @keyframes spinIcon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-icon { display: inline-block; animation: spinIcon 0.85s linear infinite; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100">
+
+  <!-- ==================== TOP HUD NAVIGATION BAR ==================== -->
+  <header id="topHeader" class="fixed top-0 left-0 right-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-700/80 shadow-xl">
+    <div class="px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-400 flex items-center justify-center shadow-md shrink-0 font-extrabold text-slate-950 text-sm tracking-tight">
+          EFT
+        </div>
+        <div class="leading-tight min-w-0">
+          <h1 class="text-xs sm:text-sm md:text-base font-extrabold text-white tracking-wide truncate">EFT WAREHOUSE SIMULATOR</h1>
+          <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">Row A–K • 121 Rack • 20 ช่อง/Rack (2,420 ช่อง)</p>
+        </div>
+      </div>
+
+      <!-- Search + Barcode/QR Scanner -->
+      <div class="relative flex-1 min-w-[205px] max-w-md order-3 lg:order-2">
+        <div class="flex items-center gap-1.5">
+          <div class="relative flex-1">
+            <input id="searchInput" type="text" autocomplete="off"
+              placeholder="ค้นหา Part No., ไอดี, Lot, Die, Rack (เช่น A1, 051)..."
+              class="w-full bg-slate-800 border border-slate-600 focus:border-amber-400 rounded-xl pl-8 pr-8 py-1.5 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none transition" />
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+            <button id="btnClearSearch" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">✕</button>
+          </div>
+          <button id="btnScanSearch" type="button" title="สแกนบาร์โค้ด / QR เพื่อค้นหา"
+            class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 shrink-0 transition">
+            <span>📷</span><span class="hidden sm:inline">สแกน</span>
+          </button>
+        </div>
+        <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 max-h-72 overflow-y-auto custom-scroll z-50"></div>
+      </div>
+
+      <!-- Live KPI + Staging + Sample + Sync + Cloud Status -->
+      <div class="flex items-center gap-1.5 order-2 lg:order-3 flex-wrap">
+        <!-- Desktop KPI Pill -->
+        <div class="hidden xl:flex items-center gap-2 bg-slate-800/90 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="kpiSlots" class="font-bold text-emerald-400">0 / 2,420 ช่อง</span>
+          <span class="text-slate-600">|</span>
+          <span id="kpiTotalQty" class="font-bold text-amber-300">0 ชิ้น</span>
+        </div>
+
+        <!-- Staging Zone Button -->
+        <button id="btnOpenStaging" type="button"
+          class="bg-purple-600 hover:bg-purple-500 text-white rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1.5 shadow transition">
+          <span>📦</span>
+          <span class="hidden sm:inline">จุดพักงาน</span>
+          <span id="stagingBadge" class="bg-amber-400 text-slate-950 rounded-full px-1.5 text-[10px] font-extrabold leading-4">0</span>
+        </button>
+
+        <!-- Manual Sample Data Button -->
+        <button id="btnLoadSample" type="button" title="โหลดข้อมูลตัวอย่าง (ต้องกดยืนยันก่อน)"
+          class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition">
+          🧪 <span class="hidden md:inline">ตัวอย่าง</span>
+        </button>
+
+        <!-- Manual Instant Sync Button -->
+        <button id="btnQuickSync" type="button" title="ดึงข้อมูลล่าสุดจาก Google Sheets ทันที"
+          class="bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/50 text-sky-300 rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 transition">
+          <span id="quickSyncIcon">🔄</span>
+          <span>ซิงก์</span>
+        </button>
+
+        <!-- Cloud Online/Offline Status Button -->
+        <button id="btnCloudModal" type="button" title="ตั้งค่าการเชื่อมต่อ Google Sheets Cloud Sync"
+          class="bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs font-bold flex items-center gap-1.5 transition">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="syncLabel" class="text-amber-300">⏳ กำลังซิงก์</span>
+          <span id="syncTimeText" class="hidden sm:inline text-[10px] font-mono text-slate-400"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 2.5D ISOMETRIC CANVAS STAGE ==================== -->
+  <main id="canvasContainer" class="fixed inset-0">
+    <canvas id="warehouseCanvas"></canvas>
+  </main>
+
+  <!-- ==================== FLOATING CAMERA CONTROLS (BOTTOM RIGHT) ==================== -->
+  <div class="fixed right-3 bottom-4 z-20 flex flex-col gap-1.5">
+    <button id="btnZoomIn" type="button" title="ซูมเข้า"
+      class="w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white font-bold text-lg shadow-lg flex items-center justify-center transition">+</button>
+    <button id="btnZoomOut" type="button" title="ซูมออก"
+      class="w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-white font-bold text-lg shadow-lg flex items-center justify-center transition">−</button>
+    <button id="btnResetCam" type="button" title="รีเซ็ตมุมกล้อง"
+      class="w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-400 font-bold text-sm shadow-lg flex items-center justify-center transition">⟲</button>
+  </div>
+
+  <!-- ==================== MOBILE KPI & DESKTOP LEGEND (BOTTOM LEFT) ==================== -->
+  <div class="fixed left-3 bottom-4 z-20 pointer-events-none flex flex-col gap-1.5">
+    <div class="xl:hidden flex items-center gap-2 bg-slate-900/90 backdrop-blur-sm border border-slate-700/80 rounded-xl px-3 py-1.5 text-[11px] shadow-lg">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="kpiSlotsMobile" class="font-bold text-emerald-400">0/2,420</span>
+      <span class="text-slate-600">|</span>
+      <span id="kpiTotalQtyMobile" class="font-bold text-amber-300">0 ชิ้น</span>
+    </div>
+    <div class="hidden md:flex flex-col gap-1 bg-slate-900/90 backdrop-blur-sm border border-slate-700/80 rounded-2xl px-3.5 py-2.5 text-[11px] text-slate-200 shadow-xl">
+      <div class="font-bold text-white flex items-center justify-between gap-4">
+        <span>EFT WAREHOUSE — 20 ช่อง/Rack</span>
+        <span class="text-[10px] font-mono text-emerald-400">Cloud V5 Auto-Sync</span>
+      </div>
+      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-amber-400 border border-amber-700 inline-block"></span> ชั้น 2–3: 4 พาเลท (เลท 1 • เลท 2 • เลท 3 • เลท 4)</div>
+      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-500 border border-sky-200 inline-block"></span> ชั้นพื้น: 3 แนว (ซ้าย/กลาง/ขวา) × ตั้งหลัง/หน้า × ถังบน/ล่าง (12 ช่อง)</div>
+      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-purple-500 border border-amber-400 inline-block"></span> จุดพักงาน (STAGING): แตะเพื่อจัดการหรือย้ายสินค้าขึ้น Rack</div>
+      <div class="text-slate-400 mt-0.5 text-[10px]">ลากเพื่อเลื่อนผัง • ลูกกลิ้ง/2 นิ้วเพื่อซูม • แตะ Rack เพื่อจัดการสต็อก</div>
+    </div>
+  </div>
+
+  <!-- ==================== HOVER TOOLTIP ==================== -->
+  <div id="hoverTooltip" class="hidden fixed z-25 pointer-events-none bg-slate-900/95 border border-slate-600 text-white rounded-xl px-3 py-1.5 text-xs shadow-xl"></div>
+
+  <!-- ==================== MODAL 1: RACK INSPECTOR (20 SLOTS) ==================== -->
+  <div id="rackModal" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="rackModalBadge" class="bg-orange-500 text-slate-950 font-extrabold text-sm px-3 py-1 rounded-xl shrink-0">A1</span>
+          <div class="min-w-0">
+            <h2 id="rackModalTitle" class="text-base sm:text-lg font-extrabold truncate">Rack A1</h2>
+            <p id="rackModalSub" class="text-xs text-slate-300 truncate">ใช้งาน 0 / 20 ช่อง • รวม 0 ชิ้น</p>
+          </div>
+        </div>
+        <button id="btnCloseRackModal" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg flex items-center justify-center transition">✕</button>
+      </div>
+      <div id="rackModalBody" class="p-3 sm:p-5 overflow-y-auto custom-scroll space-y-4 bg-slate-100"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: OCCUPIED SLOT DETAIL (MULTI-LOT / FIFO) ==================== -->
+  <div id="slotModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="slotModalLocation" class="text-xs font-semibold text-amber-400 truncate">Rack A1 • ชั้นที่ 3 • เลท 1</div>
+          <h3 id="slotModalPart" class="text-base sm:text-lg font-extrabold truncate">Part No. 051</h3>
+        </div>
+        <button id="btnCloseSlotModal" type="button" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-lg flex items-center justify-center transition">✕</button>
+      </div>
+      <div id="slotModalBody" class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4 bg-slate-50"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: ADD / EDIT BATCH (+ PULL FROM STAGING) ==================== -->
+  <div id="batchFormModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="min-w-0">
+          <h3 id="batchFormTitle" class="text-base font-extrabold truncate">+ รับสินค้าเข้าช่อง</h3>
+          <p id="batchFormSub" class="text-xs text-amber-400 truncate">Rack A1 • ชั้นที่ 3 • เลท 1</p>
+        </div>
+        <button id="btnCloseBatchForm" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold shrink-0">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3.5">
+        <!-- Quick Pull from Staging Banner (shown for empty Rack slots when Staging has items) -->
+        <div id="pullFromStagingBanner" class="hidden bg-purple-50 border-2 border-purple-200 rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-purple-900">📦 มีสินค้าในจุดพักงานพร้อมจัดเก็บ</span>
+            <button id="btnToggleStagingPicker" type="button"
+              class="bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-3 py-1.5 text-xs font-extrabold shadow shrink-0 transition">
+              📥 ดึงจากจุดพักงาน
+            </button>
+          </div>
+          <div id="stagingPickerList" class="hidden space-y-1.5 pt-2 border-t border-purple-200 max-h-48 overflow-y-auto custom-scroll"></div>
+        </div>
+
+        <form id="batchForm" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">ไอดี (Item ID) *</label>
+            <div class="flex gap-2">
+              <input id="fItemId" type="text" required placeholder="เช่น 201929 หรือสแกนบาร์โค้ด"
+                class="flex-1 bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none" />
+              <button type="button" id="btnScanFormId"
+                class="bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-xl px-3 py-2 text-xs font-bold shrink-0">📷 สแกน</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">
+              Part No. * <span id="fPartLockNote" class="hidden text-amber-600 font-semibold">(ล็อก Part เดิมของช่องนี้)</span>
+            </label>
+            <input id="fPartNo" type="text" required placeholder="เช่น 051"
+              class="w-full bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none disabled:bg-slate-200 disabled:text-slate-600" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Lot</label>
+              <input id="fLot" type="text" placeholder="เช่น 23467ZA"
+                class="w-full bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Die Mark</label>
+              <input id="fDie" type="text" placeholder="เช่น B"
+                class="w-full bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">จำนวน (ชิ้น) *</label>
+            <input id="fQty" type="number" min="1" step="1" required placeholder="เช่น 40"
+              class="w-full bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none" />
+          </div>
+          <div id="batchFormError" class="hidden bg-rose-50 border border-rose-300 text-rose-700 rounded-xl px-3 py-2 text-xs font-semibold"></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="btnCancelBatchForm" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
+            <button type="submit" id="btnSubmitBatchForm" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow">บันทึกข้อมูล</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: FIFO PICKING ==================== -->
+  <div id="fifoModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-pop">
+      <div class="bg-amber-500 text-slate-950 px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">⚡ เบิกแบบ FIFO</h3>
+          <p id="fifoSub" class="text-xs font-semibold opacity-90">ตัดจากก้อนที่เข้าก่อนอัตโนมัติ</p>
+        </div>
+        <button id="btnCloseFifo" type="button" class="w-8 h-8 rounded-xl bg-amber-600/30 hover:bg-amber-600/50 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">จำนวนที่ต้องการเบิกรวม (ชิ้น)</label>
+          <input id="fifoQtyInput" type="number" min="1" step="1" placeholder="กรอกจำนวนชิ้น..."
+            class="w-full bg-slate-50 border border-slate-300 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-base font-extrabold focus:outline-none" />
+        </div>
+        <div id="fifoPreview" class="bg-slate-100 border border-slate-200 rounded-2xl p-3 text-xs space-y-1.5"></div>
+        <div class="flex justify-end gap-2">
+          <button id="btnCancelFifo" type="button" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
+          <button id="btnConfirmFifo" type="button" disabled class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-slate-950 text-sm font-extrabold shadow">ยืนยันเบิก FIFO</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: MOVE PRODUCT (STRICT NO AUTO-MERGE + STAGING) ==================== -->
+  <div id="moveModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="min-w-0">
+          <h3 id="moveModalTitle" class="text-base font-extrabold truncate">⇄ ย้ายตำแหน่งสินค้า</h3>
+          <p id="moveModalSource" class="text-xs text-sky-300 truncate">ต้นทาง: Rack A1</p>
+        </div>
+        <button id="btnCloseMove" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold shrink-0">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">1. Row (A–K)</label>
+            <select id="moveRow" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">2. Bay / Rack (1–11)</label>
+            <select id="moveBay" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">3. ชั้น</label>
+          <select id="moveLevel" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+            <option value="L3">ชั้นที่ 3 (4 เลท: เลท 1–4)</option>
+            <option value="L2">ชั้นที่ 2 (4 เลท: เลท 1–4)</option>
+            <option value="L1">ชั้นพื้น (ซ้าย/กลาง/ขวา × ตั้งหลัง/หน้า × ถังบน/ล่าง)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">4. ตำแหน่ง</label>
+          <select id="movePos" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold"></select>
+        </div>
+
+        <!-- Live Destination Status -->
+        <div id="moveStatusBox" class="rounded-2xl p-3.5 text-xs border"></div>
+
+        <!-- Swap Checkbox (Whole-slot Rack-to-Rack only when occupied) -->
+        <label id="moveSwapWrap" class="hidden flex items-center gap-2.5 bg-amber-50 border border-amber-300 rounded-2xl p-3 cursor-pointer">
+          <input id="moveSwapCheck" type="checkbox" class="w-4 h-4 accent-amber-600 rounded" />
+          <span class="text-xs font-bold text-amber-900">สลับตำแหน่งทั้ง 2 ช่อง (Swap)</span>
+        </label>
+
+        <!-- Send to Staging Zone Box (Always available when moving from a Rack) -->
+        <div id="moveStagingBox" class="bg-purple-50 border-2 border-purple-300 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <div class="text-xs font-extrabold text-purple-900">ปลายทางไม่ว่าง / ยังไม่มีจุดวาง?</div>
+            <div class="text-[11px] text-purple-700">สามารถนำสินค้าไปวางพักไว้ในโซนจุดพักงานก่อนได้</div>
+          </div>
+          <button type="button" id="btnMoveToStaging"
+            class="bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-3.5 py-2 text-xs font-extrabold shadow shrink-0 transition">
+            📦 นำไปวางในโซนจุดพักงาน (STAGING)
+          </button>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btnCancelMove" type="button" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
+          <button id="btnConfirmMove" type="button" disabled class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-sm font-extrabold shadow">ยืนยันย้ายสินค้า</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: STAGING ZONE ==================== -->
+  <div id="stagingModal" class="hidden fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-purple-900 text-white px-5 py-4 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">📦 จุดพักงาน (STAGING ZONE)</h2>
+          <p id="stagingModalSub" class="text-xs text-purple-200">จุดพักสินค้าชั่วคราวก่อนนำขึ้น Rack</p>
+        </div>
+        <button id="btnCloseStaging" type="button" class="w-9 h-9 rounded-xl bg-purple-800 hover:bg-purple-700 font-bold text-lg">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-3 bg-slate-50">
+        <div class="flex justify-between items-center gap-2">
+          <span class="text-xs font-bold text-slate-500">รายการสินค้าที่พักอยู่ในโซนนี้</span>
+          <button id="btnAddStagingItem" type="button" class="bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-3.5 py-2 text-xs font-extrabold shadow">
+            + รับสินค้าเข้าจุดพักงาน
+          </button>
+        </div>
+        <div id="stagingList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 7: CLOUD SYNC SETTINGS ==================== -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">☁️ Google Sheets Cloud Sync (V5)</h3>
+          <p class="text-xs text-emerald-300">ซิงก์ข้อมูลเรียลไทม์ทุกเครื่องอัตโนมัติ (Online by Default)</p>
+        </div>
+        <button id="btnCloseCloud" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-sm">
+        <div class="flex items-center justify-between bg-slate-100 border border-slate-200 rounded-2xl p-3">
+          <div>
+            <div class="text-xs font-extrabold text-slate-800">สถานะเชื่อมต่อ Cloud (Online / Offline)</div>
+            <div class="text-[11px] text-slate-500">ซิงก์อัตโนมัติทุก 15 วินาที และเมื่อสลับกลับมาเปิดหน้าจอมือถือ</div>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input id="cloudEnabledToggle" type="checkbox" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all relative peer-checked:bg-emerald-500"></div>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Google Apps Script Web App URL (/exec)</label>
+          <input id="cloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:border-blue-500" />
+          <div class="flex justify-end mt-1.5">
+            <button id="btnResetDefaultUrl" type="button" class="text-[11px] font-bold text-blue-600 hover:underline">
+              ↺ คืนค่าลิงก์เริ่มต้นของระบบ (Default URL)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="btnSaveCloudCfg" type="button" class="bg-slate-900 hover:bg-slate-800 text-white rounded-xl px-3.5 py-2 text-xs font-bold">💾 บันทึกการตั้งค่า</button>
+          <button id="btnPingCloud" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-3.5 py-2 text-xs font-bold">📡 ทดสอบการเชื่อมต่อ (Ping)</button>
+          <button id="btnCloudPull" type="button" class="bg-sky-600 hover:bg-sky-700 text-white rounded-xl px-3.5 py-2 text-xs font-bold">⬇️ ดึงข้อมูลจาก Cloud</button>
+          <button id="btnCloudPush" type="button" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-3.5 py-2 text-xs font-bold">⬆️ ส่งข้อมูลทั้งคลังขึ้น Cloud</button>
+          <button id="btnCloudClearAll" type="button" class="bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl px-3 py-2 text-xs font-bold ml-auto">🗑️ ล้างสต็อกทั้งหมด</button>
+        </div>
+
+        <div id="cloudStatusBox" class="text-xs bg-slate-100 border border-slate-200 rounded-2xl p-3 space-y-1 text-slate-700">
+          <div id="cloudStatusLine" class="font-bold">สถานะ: กำลังตรวจสอบการเชื่อมต่อ...</div>
+          <div id="cloudPingLine" class="text-[11px] text-indigo-700 hidden"></div>
+          <div id="cloudLastSyncLine" class="text-[11px] text-slate-500">ซิงก์ล่าสุด: ยังไม่ได้ซิงก์</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 8: BARCODE / QR CAMERA SCANNER ==================== -->
+  <div id="scannerModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-pop">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="text-base font-extrabold">📷 สแกนบาร์โค้ด / QR Code</h3>
+        <button id="btnCloseScanner" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div id="qrReader" class="w-full min-h-[240px] bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center text-slate-400 text-xs">
+          กำลังเตรียมกล้อง...
+        </div>
+        <p id="scannerMsg" class="text-xs text-center text-slate-500">เล็งกล้องไปที่บาร์โค้ดหรือ QR Code ของไอดีสินค้า</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 9: CUSTOM CONFIRMATION DIALOG ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[60] modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-pop">
+      <div class="p-5 space-y-3">
+        <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900">ยืนยันการทำรายการ</h3>
+        <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed whitespace-pre-line"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
+          <button id="btnConfirmOk" type="button" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-extrabold shadow">ยืนยัน</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 pointer-events-none px-3 w-full max-w-md"></div>
+
+  <script>
+    /*************************************************************************
+     * 1. EMBEDDED CLOUD CONFIG & STORAGE SCHEMA (20 SLOTS/RACK = 2,420 SLOTS)
+     *************************************************************************/
+    const DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbxJQjslMGJP4ZuDEV3y93SxulHXrpnR42j3AXqg1u3OIE7W6E01i27gmlD4E4pRXRE/exec";
+    const CLOUD_CFG_KEY = "EFT_WH_CLOUD_CFG_V5_GH";
+    const LOCAL_INV_KEY = "EFT_WH_INV_CACHE_V5_GH";
+    const AUTO_POLL_MS = 15000;
+
+    const ROW_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+    const RACKS_PER_ROW = 11;
+
+    // Level 3 & Level 2: 4 Pallets each (P1..P4)
+    const LEVEL_3_POS = [
+      { pos: 'P1', label: 'เลท 1' },
+      { pos: 'P2', label: 'เลท 2' },
+      { pos: 'P3', label: 'เลท 3' },
+      { pos: 'P4', label: 'เลท 4' }
+    ];
+    const LEVEL_2_POS = [
+      { pos: 'P1', label: 'เลท 1' },
+      { pos: 'P2', label: 'เลท 2' },
+      { pos: 'P3', label: 'เลท 3' },
+      { pos: 'P4', label: 'เลท 4' }
+    ];
+
+    // Level 1 (Floor): 3 columns (L, C, R) x 2 stacks (Back B, Front F) x 2 positions (Top T, Down/Bottom D) = 12 slots
+    const FLOOR_COLS = [
+      { code: 'L', name: 'ซ้าย' },
+      { code: 'C', name: 'กลาง' },
+      { code: 'R', name: 'ขวา' }
+    ];
+    const LEVEL_1_POS = [
+      { pos: 'L_B_T', col: 0, depth: 'B', vert: 'T', label: 'ซ้าย • ตั้งหลัง • ถังบน' },
+      { pos: 'L_B_D', col: 0, depth: 'B', vert: 'D', label: 'ซ้าย • ตั้งหลัง • ถังล่าง' },
+      { pos: 'L_F_T', col: 0, depth: 'F', vert: 'T', label: 'ซ้าย • ตั้งหน้า • ถังบน' },
+      { pos: 'L_F_D', col: 0, depth: 'F', vert: 'D', label: 'ซ้าย • ตั้งหน้า • ถังล่าง' },
+      { pos: 'C_B_T', col: 1, depth: 'B', vert: 'T', label: 'กลาง • ตั้งหลัง • ถังบน' },
+      { pos: 'C_B_D', col: 1, depth: 'B', vert: 'D', label: 'กลาง • ตั้งหลัง • ถังล่าง' },
+      { pos: 'C_F_T', col: 1, depth: 'F', vert: 'T', label: 'กลาง • ตั้งหน้า • ถังบน' },
+      { pos: 'C_F_D', col: 1, depth: 'F', vert: 'D', label: 'กลาง • ตั้งหน้า • ถังล่าง' },
+      { pos: 'R_B_T', col: 2, depth: 'B', vert: 'T', label: 'ขวา • ตั้งหลัง • ถังบน' },
+      { pos: 'R_B_D', col: 2, depth: 'B', vert: 'D', label: 'ขวา • ตั้งหลัง • ถังล่าง' },
+      { pos: 'R_F_T', col: 2, depth: 'F', vert: 'T', label: 'ขวา • ตั้งหน้า • ถังบน' },
+      { pos: 'R_F_D', col: 2, depth: 'F', vert: 'D', label: 'ขวา • ตั้งหน้า • ถังล่าง' }
+    ];
+
+    const ALL_RACK_SLOTS = [
+      ...LEVEL_3_POS.map(p => ({ level: 'L3', pos: p.pos })),
+      ...LEVEL_2_POS.map(p => ({ level: 'L2', pos: p.pos })),
+      ...LEVEL_1_POS.map(p => ({ level: 'L1', pos: p.pos }))
+    ];
+    const TOTAL_RACK_SLOTS = ROW_LETTERS.length * RACKS_PER_ROW * ALL_RACK_SLOTS.length; // 2,420
+
+    // Application Runtime State
+    let inventory = {}; // { [slotKey]: { partNo, batches: [{ id, batchId, itemId, partNo, lot, dieMark, qty, updatedAt }], totalQty, updatedAt } }
+    let cloudConfig = { url: DEFAULT_CLOUD_URL, enabled: true };
+    let syncState = {
+      status: 'syncing', // 'syncing' | 'online' | 'offline' | 'error'
+      lastSyncAt: null,
+      lastError: '',
+      isPulling: false,
+      isWriting: false,
+      lastFocusPullMs: 0
+    };
+
+    let selectedRackId = null;
+    let hoveredEntity = null;
+    let highlightedRacks = new Set();
+    let highlightStaging = false;
+    let flashRackId = null;
+    let flashUntil = 0;
+
+    /*************************************************************************
+     * 2. WORLD GEOMETRY & EXACT FACILITY DIMENSIONS (METERS)
+     *************************************************************************/
+    const RACK_W = 2.85;       // Group 1-4 = 11.40m, Group 5-7 = 8.55m, Group 8-11 = 11.40m
+    const RACK_D = 1.65;
+    const AISLE_GROUP = 4.0;   // 4.0m (400 cm) walkway
+    const ROW_PITCH_Y = 4.35;  // Rack depth + working aisle
+
+    const racks = [];
+    const rackMap = {};
+
+    function getRackWorldX(bay1Based) {
+      if (bay1Based <= 4) return (bay1Based - 1) * RACK_W;
+      if (bay1Based <= 7) return 4 * RACK_W + AISLE_GROUP + (bay1Based - 5) * RACK_W;
+      return 4 * RACK_W + AISLE_GROUP + 3 * RACK_W + AISLE_GROUP + (bay1Based - 8) * RACK_W;
+    }
+
+    ROW_LETTERS.forEach((rowLetter, rIdx) => {
+      const wy = rIdx * ROW_PITCH_Y;
+      for (let bay = 1; bay <= RACKS_PER_ROW; bay++) {
+        const id = `${rowLetter}${bay}`;
+        const rack = { id, row: rowLetter, bay, wx: getRackWorldX(bay), wy, w: RACK_W - 0.08, d: RACK_D };
+        racks.push(rack);
+        rackMap[id] = rack;
+      }
+    });
+
+    const MAX_RACK_X = getRackWorldX(11) + RACK_W; // 39.35m
+    const MAX_RACK_Y = (ROW_LETTERS.length - 1) * ROW_PITCH_Y + RACK_D; // 45.15m
+    const WAREHOUSE_RIGHT_EDGE = MAX_RACK_X + 2.2;
+
+    // Left Zone: 4.0m Aisle + DOCK AREA (11.4m width) + GATE1..GATE4
+    const ZONE_LEFT_AISLE = { x: -4.0, y: 0, w: 4.0, d: MAX_RACK_Y };
+    const ZONE_DOCK = { x: -15.4, y: 0, w: 11.4, d: MAX_RACK_Y };
+
+    // Top Zone (above Row A, separated by exact 5.8m / 580cm walkway)
+    const TOP_D = 6.4;
+    const TOP_Y = -(5.8 + TOP_D); // Ends at y = -5.8 => exact 5.8m walkway to y = 0 (Row A)
+    const ZONE_OFFICE_PACKING = { x: -15.4, y: TOP_Y, w: 15.4, d: TOP_D }; // Above DOCK + 4m aisle
+    const ZONE_RESTROOM = { x: 0, y: TOP_Y, w: 8.55, d: TOP_D };           // Width equal to Group 5-7 (3 * 2.85m)
+    const RACK5_END_X = getRackWorldX(5) + RACK_W; // 18.25m
+    const RACK7_END_X = getRackWorldX(7) + RACK_W; // 23.95m
+    const RACK8_START_X = getRackWorldX(8);        // 27.95m (exact 4.0m / 400cm gap from Rack 7)
+    const ZONE_STORE_FENCE = { x: 8.55, y: TOP_Y, w: RACK5_END_X - 8.55, d: TOP_D };
+    const ZONE_STORE_OFFICE = { x: RACK5_END_X, y: TOP_Y, w: RACK7_END_X - RACK5_END_X, d: TOP_D };
+    const ZONE_CREATE = { x: RACK8_START_X, y: TOP_Y, w: WAREHOUSE_RIGHT_EDGE - RACK8_START_X, d: TOP_D };
+
+    // Interactive Staging Zone (below Row K)
+    const ZONE_STAGING = { x: 0, y: MAX_RACK_Y + 3.0, w: 15.4, d: 5.2 };
+
+    /*************************************************************************
+     * 3. DATA NORMALIZATION & INVENTORY HELPERS
+     *************************************************************************/
+    function uid() {
+      return 'b_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function cleanStr(val) {
+      return val === null || val === undefined ? '' : String(val).trim();
+    }
+
+    function makeSlotKey(rackId, level, pos) {
+      return `${rackId}|${level}|${pos}`;
+    }
+
+    function normalizeSlotKey(rawKey) {
+      const k = cleanStr(rawKey);
+      if (!k) return '';
+      const parts = k.split('|');
+      if (parts.length === 3 && parts[1] === 'L1') {
+        let p = parts[2].replace(/-/g, '_');
+        // Normalize legacy _B bottom suffix to _D (Down/ล่าง) for seamless compatibility
+        p = p.replace(/^([LCR])_([BF])_B$/, '$1_$2_D');
+        return `${parts[0]}|L1|${p}`;
+      }
+      return k;
+    }
+
+    function parseSlotKey(slotKey) {
+      const [rackId = '', level = '', pos = ''] = cleanStr(slotKey).split('|');
+      return { rackId, level, pos };
+    }
+
+    function normalizeSlotObject(rawSlot) {
+      if (!rawSlot || typeof rawSlot !== 'object') return null;
+      const rawBatches = Array.isArray(rawSlot.batches) ? rawSlot.batches : [];
+      const fallbackPart = cleanStr(rawSlot.partNo);
+      const batches = [];
+
+      rawBatches.forEach((b, idx) => {
+        if (!b || typeof b !== 'object') return;
+        const qty = Number(b.qty) || 0;
+        const partNo = cleanStr(b.partNo || fallbackPart);
+        const itemId = cleanStr(b.itemId);
+        if (qty <= 0 && !partNo && !itemId) return;
+        const bid = cleanStr(b.batchId || b.id) || `b_${idx}_${Date.now()}`;
+        batches.push({
+          id: bid,
+          batchId: bid,
+          itemId: itemId,
+          partNo: partNo,
+          lot: cleanStr(b.lot),
+          dieMark: cleanStr(b.dieMark !== undefined ? b.dieMark : b.die),
+          qty: qty,
+          updatedAt: cleanStr(b.updatedAt || b.createdAt) || new Date().toISOString()
+        });
+      });
+
+      if (batches.length === 0) return null;
+      const partNo = fallbackPart || batches[0].partNo;
+      const totalQty = batches.reduce((sum, x) => sum + x.qty, 0);
+      const updatedAt = cleanStr(rawSlot.updatedAt) || batches[batches.length - 1].updatedAt;
+      return { partNo, batches, totalQty, updatedAt };
+    }
+
+    function normalizeServerPayloadToInventory(data) {
+      const out = {};
+      if (data && data.inventory && typeof data.inventory === 'object') {
+        Object.keys(data.inventory).forEach(rawKey => {
+          const sk = normalizeSlotKey(rawKey);
+          const norm = normalizeSlotObject(data.inventory[rawKey]);
+          if (sk && norm) out[sk] = norm;
+        });
+        return out;
+      }
+      if (data && Array.isArray(data.rows)) {
+        data.rows.forEach((r, idx) => {
+          const sk = normalizeSlotKey(r.slotKey);
+          if (!sk) return;
+          const qty = Number(r.qty) || 0;
+          const partNo = cleanStr(r.partNo);
+          const itemId = cleanStr(r.itemId);
+          if (qty <= 0 && !partNo && !itemId) return;
+          if (!out[sk]) {
+            out[sk] = { partNo, batches: [], totalQty: 0, updatedAt: cleanStr(r.updatedAt) };
+          }
+          if (!out[sk].partNo && partNo) out[sk].partNo = partNo;
+          const bid = cleanStr(r.batchId || r.id) || `b_${idx}_${sk}`;
+          out[sk].batches.push({
+            id: bid,
+            batchId: bid,
+            itemId,
+            partNo: partNo || out[sk].partNo,
+            lot: cleanStr(r.lot),
+            dieMark: cleanStr(r.dieMark !== undefined ? r.dieMark : r.die),
+            qty,
+            updatedAt: cleanStr(r.updatedAt) || new Date().toISOString()
+          });
+          out[sk].totalQty += qty;
+        });
+      }
+      return out;
+    }
+
+    function getPosLabel(level, pos) {
+      if (level === 'STG') return `จุดพัก ${pos}`;
+      if (level === 'L3') return (LEVEL_3_POS.find(x => x.pos === pos) || {}).label || pos;
+      if (level === 'L2') return (LEVEL_2_POS.find(x => x.pos === pos) || {}).label || pos;
+      if (level === 'L1') return (LEVEL_1_POS.find(x => x.pos === pos) || {}).label || pos;
+      return pos;
+    }
+
+    function getSlotHumanName(slotKey) {
+      const { rackId, level, pos } = parseSlotKey(slotKey);
+      if (rackId === 'STAGING') return `📦 จุดพักงาน (${pos})`;
+      const lvlName = level === 'L3' ? 'ชั้นที่ 3' : level === 'L2' ? 'ชั้นที่ 2' : 'ชั้นพื้น';
+      return `Rack ${rackId} • ${lvlName} • ${getPosLabel(level, pos)}`;
+    }
+
+    function getSlotTotalQty(rec) {
+      if (!rec || !Array.isArray(rec.batches)) return 0;
+      return rec.batches.reduce((sum, b) => sum + (Number(b.qty) || 0), 0);
+    }
+
+    function sortBatchesFifo(batches) {
+      return [...batches].sort((a, b) => {
+        const ta = Date.parse(a.updatedAt || '') || 0;
+        const tb = Date.parse(b.updatedAt || '') || 0;
+        if (ta !== tb) return ta - tb;
+        return cleanStr(a.batchId).localeCompare(cleanStr(b.batchId));
+      });
+    }
+
+    function formatShortTimestamp(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${dd}/${mm} ${hh}:${mi}`;
+    }
+
+    function getPartAccentColor(partNo) {
+      const palette = [
+        '#f59e0b', '#38bdf8', '#34d399', '#fb7185', '#a78bfa',
+        '#f97316', '#2dd4bf', '#60a5fa', '#facc15', '#e879f9'
+      ];
+      let hash = 0;
+      const str = cleanStr(partNo || '0');
+      for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+      return palette[hash % palette.length];
+    }
+
+    function shadeColor(hex, percent) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+      const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
+      const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
+      return `rgb(${R},${G},${B})`;
+    }
+
+    function findDuplicateItemId(itemId, excludeBatchId = null) {
+      const target = cleanStr(itemId).toLowerCase();
+      if (!target) return null;
+      for (const [slotKey, rec] of Object.entries(inventory)) {
+        if (!rec || !Array.isArray(rec.batches)) continue;
+        for (const b of rec.batches) {
+          if (excludeBatchId && (b.batchId === excludeBatchId || b.id === excludeBatchId)) continue;
+          if (cleanStr(b.itemId).toLowerCase() === target) {
+            return { slotKey, batch: b };
+          }
+        }
+      }
+      return null;
+    }
+
+    function getStagingEntries() {
+      return Object.entries(inventory)
+        .filter(([k, v]) => k.startsWith('STAGING|STG|') && v && Array.isArray(v.batches) && v.batches.length > 0)
+        .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    }
+
+    function getNextStagingKey() {
+      let idx = 1;
+      while (inventory[`STAGING|STG|S${idx}`]) idx++;
+      return `STAGING|STG|S${idx}`;
+    }
+
+    function countRackStats(rackId) {
+      let occupied = 0;
+      let totalQty = 0;
+      for (const s of ALL_RACK_SLOTS) {
+        const rec = inventory[makeSlotKey(rackId, s.level, s.pos)];
+        if (rec && rec.batches && rec.batches.length > 0) {
+          occupied++;
+          totalQty += getSlotTotalQty(rec);
+        }
+      }
+      return { occupied, totalQty };
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(LOCAL_INV_KEY, JSON.stringify(inventory));
+      } catch (_) {}
+      updateGlobalKPIs();
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(LOCAL_INV_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          inventory = normalizeServerPayloadToInventory({ inventory: parsed });
+          updateGlobalKPIs();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function updateGlobalKPIs() {
+      let occupiedRackSlots = 0;
+      let totalPieces = 0;
+      let stagingCount = 0;
+
+      for (const [k, rec] of Object.entries(inventory)) {
+        if (!rec || !rec.batches || rec.batches.length === 0) continue;
+        totalPieces += getSlotTotalQty(rec);
+        if (k.startsWith('STAGING|STG|')) stagingCount++;
+        else occupiedRackSlots++;
+      }
+
+      document.getElementById('kpiSlots').textContent = `${occupiedRackSlots.toLocaleString()} / ${TOTAL_RACK_SLOTS.toLocaleString()} ช่อง`;
+      document.getElementById('kpiTotalQty').textContent = `${totalPieces.toLocaleString()} ชิ้น`;
+      document.getElementById('kpiSlotsMobile').textContent = `${occupiedRackSlots.toLocaleString()}/${TOTAL_RACK_SLOTS.toLocaleString()}`;
+      document.getElementById('kpiTotalQtyMobile').textContent = `${totalPieces.toLocaleString()} ชิ้น`;
+      document.getElementById('stagingBadge').textContent = stagingCount;
+    }
+
+    function refreshOpenViews() {
+      updateGlobalKPIs();
+      if (activeRackId && !document.getElementById('rackModal').classList.contains('hidden')) {
+        renderRackModal();
+      }
+      if (activeSlotKey && !document.getElementById('slotModal').classList.contains('hidden')) {
+        if (inventory[activeSlotKey] && inventory[activeSlotKey].batches.length > 0) {
+          renderSlotModal();
+        } else {
+          closeSlotModal();
+        }
+      }
+      if (!document.getElementById('stagingModal').classList.contains('hidden')) {
+        renderStagingModal();
+      }
+    }
+
+    /*************************************************************************
+     * 4. GOOGLE APPS SCRIPT CLOUD SYNC (V5 API + CORS-SAFE TEXT/PLAIN)
+     *************************************************************************/
+    function formatHHMMSS(dateObj) {
+      if (!dateObj) return '';
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      const ss = String(dateObj.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && cleanStr(parsed.url)) {
+            cloudConfig = {
+              url: cleanStr(parsed.url),
+              enabled: parsed.enabled !== false
+            };
+            return;
+          }
+        }
+      } catch (_) {}
+      cloudConfig = { url: DEFAULT_CLOUD_URL, enabled: true };
+      saveCloudConfig();
+    }
+
+    function saveCloudConfig() {
+      try {
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+      } catch (_) {}
+    }
+
+    function updateSyncUI() {
+      const dot = document.getElementById('syncDot');
+      const lbl = document.getElementById('syncLabel');
+      const timeTxt = document.getElementById('syncTimeText');
+      const quickIcon = document.getElementById('quickSyncIcon');
+      const statusLine = document.getElementById('cloudStatusLine');
+      const lastSyncLine = document.getElementById('cloudLastSyncLine');
+
+      const timeStr = syncState.lastSyncAt ? formatHHMMSS(syncState.lastSyncAt) : '';
+      timeTxt.textContent = (cloudConfig.enabled && timeStr) ? `(${timeStr})` : '';
+
+      if (syncState.isPulling || syncState.isWriting) {
+        quickIcon.classList.add('spin-icon');
+      } else {
+        quickIcon.classList.remove('spin-icon');
+      }
+
+      if (!cloudConfig.enabled || !cleanStr(cloudConfig.url)) {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        lbl.textContent = '☁️ Offline';
+        lbl.className = 'text-slate-300';
+        if (statusLine) statusLine.textContent = 'สถานะ: ☁️ Offline (บันทึกเฉพาะในเครื่องนี้)';
+      } else if (syncState.status === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        lbl.textContent = '⏳ กำลังซิงก์';
+        lbl.className = 'text-amber-300';
+        if (statusLine) statusLine.textContent = 'สถานะ: กำลังรับ–ส่งข้อมูลกับ Google Sheets...';
+      } else if (syncState.status === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        lbl.textContent = '⚠️ Sync Error';
+        lbl.className = 'text-rose-400';
+        if (statusLine) statusLine.textContent = `สถานะ: ⚠️ ซิงก์ไม่สำเร็จ (${syncState.lastError || 'Network error'})`;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        lbl.textContent = '☁️ Online';
+        lbl.className = 'text-emerald-300';
+        if (statusLine) statusLine.textContent = 'สถานะ: ☁️ Online — เชื่อมต่อ Google Sheets สำเร็จ (ซิงก์อัตโนมัติทุก 15 วินาที)';
+      }
+
+      if (lastSyncLine) {
+        lastSyncLine.textContent = timeStr ? `ซิงก์ล่าสุดเวลา: ${timeStr}` : 'ซิงก์ล่าสุด: ยังไม่มีการซิงก์';
+      }
+    }
+
+    function isUserEditingModalOpen() {
+      const ids = ['batchFormModal', 'fifoModal', 'moveModal', 'confirmModal', 'cloudModal', 'scannerModal'];
+      return ids.some(id => !document.getElementById(id).classList.contains('hidden'));
+    }
+
+    async function pingCloud() {
+      const url = cleanStr(document.getElementById('cloudUrlInput').value) || cleanStr(cloudConfig.url);
+      const pingLine = document.getElementById('cloudPingLine');
+      pingLine.classList.remove('hidden');
+      pingLine.className = 'text-[11px] font-bold text-amber-600';
+      pingLine.textContent = '📡 กำลังทดสอบการเชื่อมต่อ (Ping)...';
+
+      const t0 = performance.now();
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=ping&t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || (data.ok === false && data.status !== 'ok')) {
+          throw new Error((data && (data.error || data.message)) || 'Invalid ping response');
+        }
+        const ms = Math.round(performance.now() - t0);
+        const ver = data.version || 'v5';
+        pingLine.className = 'text-[11px] font-bold text-emerald-700';
+        pingLine.textContent = `✅ เชื่อมต่อสำเร็จ! Backend Version: ${ver} (${ms} ms)`;
+        showToast(`เชื่อมต่อ Cloud สำเร็จ (${ver} • ${ms} ms)`, 'success');
+      } catch (err) {
+        pingLine.className = 'text-[11px] font-bold text-rose-600';
+        pingLine.textContent = `❌ เชื่อมต่อไม่สำเร็จ: ${err && err.message ? err.message : err}`;
+        showToast('ทดสอบเชื่อมต่อไม่สำเร็จ กรุณาตรวจ URL หรือสิทธิ์ Apps Script (Anyone)', 'error');
+      }
+    }
+
+    async function pullFromCloud({ silent = false, force = false } = {}) {
+      const url = cleanStr(cloudConfig.url);
+      if (!cloudConfig.enabled || !url) {
+        syncState.status = 'offline';
+        updateSyncUI();
+        return false;
+      }
+      if (syncState.isPulling) return false;
+      if (!force && syncState.isWriting) return false;
+
+      syncState.isPulling = true;
+      if (!silent) {
+        syncState.status = 'syncing';
+        updateSyncUI();
+      } else {
+        document.getElementById('quickSyncIcon').classList.add('spin-icon');
+      }
+
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=getAll&t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store',
+          redirect: 'follow'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || (data.ok === false && data.status !== 'ok')) {
+          throw new Error((data && (data.error || data.message)) || 'Invalid getAll response');
+        }
+
+        if (!syncState.isWriting) {
+          inventory = normalizeServerPayloadToInventory(data);
+          saveLocalCache();
+          refreshOpenViews();
+        }
+
+        syncState.status = 'online';
+        syncState.lastSyncAt = new Date();
+        syncState.lastError = '';
+        if (!silent) {
+          showToast(`ดึงข้อมูลจาก Cloud สำเร็จ (${Object.keys(inventory).length} ช่องที่มีสินค้า)`, 'success');
+        }
+        return true;
+      } catch (err) {
+        syncState.status = 'error';
+        syncState.lastError = String(err && err.message ? err.message : err);
+        if (!silent) {
+          showToast('⚠️ ดึงข้อมูลจาก Cloud ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือสิทธิ์ Apps Script', 'error');
+        }
+        return false;
+      } finally {
+        syncState.isPulling = false;
+        updateSyncUI();
+      }
+    }
+
+    async function postToCloud(payload, { successToast = '' } = {}) {
+      const url = cleanStr(cloudConfig.url);
+      if (!cloudConfig.enabled || !url) {
+        if (successToast) showToast(successToast + ' (โหมด Offline)', 'info');
+        return true;
+      }
+
+      syncState.isWriting = true;
+      syncState.status = 'syncing';
+      updateSyncUI();
+
+      try {
+        // CORS-safe POST for Google Apps Script (no preflight OPTIONS request)
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          redirect: 'follow',
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || (data.ok === false && data.status !== 'ok')) {
+          throw new Error((data && (data.error || data.message)) || 'Cloud POST rejected');
+        }
+
+        // Apply authoritative server inventory after mutation
+        if (data.inventory || Array.isArray(data.rows)) {
+          inventory = normalizeServerPayloadToInventory(data);
+          saveLocalCache();
+          refreshOpenViews();
+        }
+
+        syncState.status = 'online';
+        syncState.lastSyncAt = new Date();
+        syncState.lastError = '';
+        if (successToast) showToast(successToast, 'success');
+        return true;
+      } catch (err) {
+        syncState.status = 'error';
+        syncState.lastError = String(err && err.message ? err.message : err);
+        showToast('⚠️ บันทึกขึ้น Cloud ไม่สำเร็จ กรุณาลองกดซิงก์ใหม่อีกครั้ง', 'error');
+        return false;
+      } finally {
+        syncState.isWriting = false;
+        updateSyncUI();
+      }
+    }
+
+    function syncUpsertOrDeleteSlot(slotKey, successToast) {
+      const rec = inventory[slotKey];
+      if (rec && Array.isArray(rec.batches) && rec.batches.length > 0) {
+        return postToCloud({
+          action: 'upsertSlot',
+          slotKey,
+          slot: { partNo: rec.partNo, batches: rec.batches }
+        }, { successToast });
+      }
+      return postToCloud({
+        action: 'deleteSlot',
+        slotKey
+      }, { successToast });
+    }
+
+    function syncBatchSlots(slotKeys, successToast) {
+      const slots = {};
+      slotKeys.forEach(sk => {
+        const rec = inventory[sk];
+        slots[sk] = (rec && Array.isArray(rec.batches) && rec.batches.length > 0)
+          ? { partNo: rec.partNo, batches: rec.batches }
+          : null;
+      });
+      return postToCloud({
+        action: 'batchUpdate',
+        slots
+      }, { successToast });
+    }
+
+    // Auto-poll every 15 seconds while Online (skip while writing or editing)
+    setInterval(() => {
+      if (!cloudConfig.enabled || !cleanStr(cloudConfig.url)) return;
+      if (document.visibilityState !== 'visible') return;
+      if (syncState.isWriting || syncState.isPulling || isUserEditingModalOpen()) return;
+      pullFromCloud({ silent: true });
+    }, AUTO_POLL_MS);
+
+    function handleTabResumeSync() {
+      const now = Date.now();
+      if (now - syncState.lastFocusPullMs < 2000) return;
+      syncState.lastFocusPullMs = now;
+      if (!cloudConfig.enabled || !cleanStr(cloudConfig.url)) return;
+      if (syncState.isWriting || syncState.isPulling || isUserEditingModalOpen()) return;
+      pullFromCloud({ silent: true });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') handleTabResumeSync();
+    });
+    window.addEventListener('focus', handleTabResumeSync);
+
+    /*************************************************************************
+     * 5. MANUAL SAMPLE DATA GENERATOR (NEVER AUTO-SEEDED ON STARTUP)
+     *************************************************************************/
+    function buildSampleInventory() {
+      const baseMs = Date.now() - 86400000 * 2;
+      const mkBatch = (itemId, partNo, lot, dieMark, qty, offsetSec) => {
+        const bid = uid();
+        return {
+          id: bid,
+          batchId: bid,
+          itemId,
+          partNo,
+          lot,
+          dieMark,
+          qty,
+          updatedAt: new Date(baseMs + offsetSec * 1000).toISOString()
+        };
+      };
+      const mkSlot = (partNo, batches) => ({
+        partNo,
+        batches,
+        totalQty: batches.reduce((s, x) => s + x.qty, 0),
+        updatedAt: batches[batches.length - 1].updatedAt
+      });
+
+      return {
+        'A1|L3|P1': mkSlot('051', [
+          mkBatch('201929', '051', '23467ZA', 'B', 40, 10),
+          mkBatch('20192A', '051', '23467ZB', 'B', 100, 20)
+        ]),
+        'A1|L3|P2': mkSlot('052-GEAR', [mkBatch('201930', '052-GEAR', '23468AA', 'A', 120, 30)]),
+        'A1|L3|P3': mkSlot('053-SHAFT', [mkBatch('201931', '053-SHAFT', '23468AB', 'C', 80, 40)]),
+        'A1|L3|P4': mkSlot('054-HUB', [mkBatch('201932', '054-HUB', '23468AC', 'A', 60, 50)]),
+        'A1|L2|P1': mkSlot('104-FLANGE', [mkBatch('202001', '104-FLANGE', '23501XA', 'D', 90, 60)]),
+        'A1|L2|P3': mkSlot('105-BRKT', [mkBatch('202002', '105-BRKT', '23501XB', 'B', 150, 70)]),
+        'A1|L2|P4': mkSlot('106-PIN', [mkBatch('202003', '106-PIN', '23501XC', 'A', 200, 80)]),
+        'A1|L1|L_B_D': mkSlot('DRM-01', [mkBatch('300101', 'DRM-01', 'L2611-01', 'D1', 60, 90)]),
+        'A1|L1|L_B_T': mkSlot('DRM-02', [mkBatch('300102', 'DRM-02', 'L2611-02', 'D2', 45, 100)]),
+        'A1|L1|L_F_D': mkSlot('DRM-03', [mkBatch('300103', 'DRM-03', 'L2611-03', 'D1', 50, 110)]),
+        'A1|L1|L_F_T': mkSlot('DRM-04', [mkBatch('300104', 'DRM-04', 'L2611-04', 'D3', 40, 120)]),
+        'A1|L1|C_F_D': mkSlot('DRM-05', [mkBatch('300105', 'DRM-05', 'L2611-05', 'A', 75, 130)]),
+        'A1|L1|R_B_D': mkSlot('DRM-06', [mkBatch('300106', 'DRM-06', 'L2611-06', 'B', 90, 140)]),
+        'B2|L3|P1': mkSlot('051', [mkBatch('202101', '051', '23470ZA', 'B', 110, 150)]),
+        'C5|L3|P2': mkSlot('310-CASE', [mkBatch('203001', '310-CASE', '23510A', 'A', 80, 160)]),
+        'E6|L2|P4': mkSlot('420-BOLT', [mkBatch('204001', '420-BOLT', '23520A', 'A', 450, 170)]),
+        'H9|L3|P1': mkSlot('550-VALVE', [mkBatch('205001', '550-VALVE', '23550A', 'D', 120, 180)]),
+        'STAGING|STG|S1': mkSlot('051', [mkBatch('900101', '051', '23999ZA', 'B', 60, 190)]),
+        'STAGING|STG|S2': mkSlot('880-NEW', [mkBatch('900102', '880-NEW', '23999ZB', 'A', 125, 200)])
+      };
+    }
+
+    /*************************************************************************
+     * 6. 2.5D ISOMETRIC CANVAS RENDERER (SAFE ROUNDED RECT FOR ALL BROWSERS)
+     *************************************************************************/
+    const canvas = document.getElementById('warehouseCanvas');
+    const ctx = canvas.getContext('2d');
+    const ISO_X = 16;
+    const ISO_Y = 8.2;
+    const ISO_Z = 15;
+    const camera = { x: 0, y: 0, zoom: 1.0 };
+
+    function drawRoundedRect(c, x, y, w, h, r) {
+      const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+      c.beginPath();
+      c.moveTo(x + radius, y);
+      c.lineTo(x + w - radius, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + radius);
+      c.lineTo(x + w, y + h - radius);
+      c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      c.lineTo(x + radius, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - radius);
+      c.lineTo(x, y + radius);
+      c.quadraticCurveTo(x, y, x + radius, y);
+      c.closePath();
+    }
+
+    function worldToScreen(wx, wy, wz = 0) {
+      return {
+        x: (wx - wy) * ISO_X * camera.zoom + camera.x,
+        y: (wx + wy) * ISO_Y * camera.zoom - wz * ISO_Z * camera.zoom + camera.y
+      };
+    }
+
+    function updateCanvasTopOffset() {
+      const header = document.getElementById('topHeader');
+      const container = document.getElementById('canvasContainer');
+      if (header && container) {
+        container.style.top = `${header.offsetHeight}px`;
+      }
+    }
+
+    function resizeCanvas() {
+      updateCanvasTopOffset();
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function resetCamera() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width || window.innerWidth;
+      const h = rect.height || window.innerHeight;
+      const baseZoom = Math.min(w / 1280, h / 760);
+      camera.zoom = Math.max(0.42, Math.min(1.15, baseZoom * 0.92));
+      const cxWorld = 12.5;
+      const cyWorld = 18.5;
+      camera.x = w * 0.5 - (cxWorld - cyWorld) * ISO_X * camera.zoom;
+      camera.y = h * 0.52 - (cxWorld + cyWorld) * ISO_Y * camera.zoom;
+    }
+
+    function focusCameraOnWorld(wx, wy, minZoom = 1.2) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      camera.zoom = Math.max(camera.zoom, minZoom);
+      camera.x = rect.width * 0.5 - (wx - wy) * ISO_X * camera.zoom;
+      camera.y = rect.height * 0.52 - (wx + wy) * ISO_Y * camera.zoom;
+    }
+
+    function drawPoly(pts, fill, stroke = null, lineWidth = 1) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+    }
+
+    function drawFloorRect(wx, wy, w, d, fill, stroke = null, lineWidth = 1) {
+      drawPoly([
+        worldToScreen(wx, wy, 0),
+        worldToScreen(wx + w, wy, 0),
+        worldToScreen(wx + w, wy + d, 0),
+        worldToScreen(wx, wy + d, 0)
+      ], fill, stroke, lineWidth);
+    }
+
+    function drawLine3D(x1, y1, z1, x2, y2, z2, color, width = 1.5, dash = null) {
+      const a = worldToScreen(x1, y1, z1);
+      const b = worldToScreen(x2, y2, z2);
+      ctx.save();
+      if (dash) ctx.setLineDash(dash);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawIsoBox(wx, wy, wz, w, d, h, topColor, leftColor, rightColor, stroke = null) {
+      const p000 = worldToScreen(wx, wy, wz);
+      const p100 = worldToScreen(wx + w, wy, wz);
+      const p110 = worldToScreen(wx + w, wy + d, wz);
+      const p010 = worldToScreen(wx, wy + d, wz);
+      const p001 = worldToScreen(wx, wy, wz + h);
+      const p101 = worldToScreen(wx + w, wy, wz + h);
+      const p111 = worldToScreen(wx + w, wy + d, wz + h);
+      const p011 = worldToScreen(wx, wy + d, wz + h);
+
+      drawPoly([p010, p110, p111, p011], leftColor, stroke, 0.7);
+      drawPoly([p100, p110, p111, p101], rightColor, stroke, 0.7);
+      drawPoly([p001, p101, p111, p011], topColor, stroke, 0.7);
+    }
+
+    function drawIsoDrum(cx, cy, cz, radius, height, color) {
+      const bot = worldToScreen(cx, cy, cz);
+      const top = worldToScreen(cx, cy, cz + height);
+      const rx = radius * ISO_X * camera.zoom * 1.15;
+      const ry = radius * ISO_Y * camera.zoom * 1.15;
+
+      ctx.fillStyle = shadeColor(color, -20);
+      ctx.beginPath();
+      ctx.ellipse(bot.x, bot.y, rx, ry, 0, 0, Math.PI);
+      ctx.lineTo(top.x - rx, top.y);
+      ctx.ellipse(top.x, top.y, rx, ry, 0, Math.PI, 0, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15,23,42,0.6)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+
+      ctx.fillStyle = shadeColor(color, 16);
+      ctx.beginPath();
+      ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawIsoLabel(wx, wy, wz, text, fontSize = 13, color = '#ffffff', bg = null) {
+      const p = worldToScreen(wx, wy, wz);
+      const scaled = Math.max(8, Math.round(fontSize * camera.zoom));
+      ctx.save();
+      ctx.font = `800 ${scaled}px "Noto Sans Thai", "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (bg) {
+        const m = ctx.measureText(text);
+        const padX = 6 * camera.zoom;
+        const padY = 3 * camera.zoom;
+        const rx = p.x - m.width / 2 - padX;
+        const ry = p.y - scaled / 2 - padY;
+        const rw = m.width + padX * 2;
+        const rh = scaled + padY * 2;
+        ctx.fillStyle = bg;
+        drawRoundedRect(ctx, rx, ry, rw, rh, Math.min(6 * camera.zoom, rh / 2));
+        ctx.fill();
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(text, p.x, p.y);
+      ctx.restore();
+    }
+
+    function drawStripedAisle(wx, wy, w, d) {
+      drawFloorRect(wx, wy, w, d, '#1e293b', '#facc15', 1.4);
+      drawLine3D(
+        wx + w / 2, wy + 0.8, 0.01,
+        wx + w / 2, wy + d - 0.8, 0.01,
+        '#facc15',
+        Math.max(1, 1.5 * camera.zoom),
+        [6 * camera.zoom, 6 * camera.zoom]
+      );
+    }
+
+    function drawFacilityZones() {
+      // Main concrete slab
+      drawFloorRect(-17.4, -13.8, WAREHOUSE_RIGHT_EDGE + 19.2, MAX_RACK_Y + 24.0, '#172033', '#334155', 2);
+
+      // Rack zone floor bed
+      drawFloorRect(-0.4, -0.4, MAX_RACK_X + 0.8, MAX_RACK_Y + 0.8, '#233046', '#475569', 1);
+
+      // 5.8m (580cm) Front Walkway above Row A
+      drawFloorRect(-15.4, -5.8, WAREHOUSE_RIGHT_EDGE + 15.4, 5.8, '#334155', '#64748b', 1);
+      drawLine3D(-15.0, -2.9, 0.01, WAREHOUSE_RIGHT_EDGE - 0.5, -2.9, 0.01, 'rgba(250,204,21,0.55)', 1.2, [8 * camera.zoom, 8 * camera.zoom]);
+
+      // Three 4.0m Vertical Walkways (Left Dock-to-G1-4, G1-4-to-G5-7, G5-7-to-G8-11)
+      drawStripedAisle(ZONE_LEFT_AISLE.x, ZONE_LEFT_AISLE.y, ZONE_LEFT_AISLE.w, ZONE_LEFT_AISLE.d);
+      drawStripedAisle(4 * RACK_W, 0, AISLE_GROUP, MAX_RACK_Y);
+      drawStripedAisle(RACK7_END_X, 0, AISLE_GROUP, MAX_RACK_Y);
+
+      // DOCK AREA (11.4m) + GATE1..GATE4 along far-left edge
+      drawFloorRect(ZONE_DOCK.x, ZONE_DOCK.y, ZONE_DOCK.w, ZONE_DOCK.d, '#293548', '#f59e0b', 2);
+      drawIsoLabel(ZONE_DOCK.x + ZONE_DOCK.w / 2, ZONE_DOCK.y + ZONE_DOCK.d / 2, 0.05, 'DOCK AREA', 18, '#fcd34d', 'rgba(15,23,42,0.78)');
+      const gatePitch = ZONE_DOCK.d / 4;
+      for (let g = 0; g < 4; g++) {
+        const gy = ZONE_DOCK.y + g * gatePitch + gatePitch * 0.2;
+        const gd = gatePitch * 0.6;
+        drawIsoBox(ZONE_DOCK.x - 0.55, gy, 0, 0.55, gd, 3.2, '#64748b', '#334155', '#475569', '#0f172a');
+        drawFloorRect(ZONE_DOCK.x, gy + 0.35, 2.3, gd - 0.7, 'rgba(245,158,11,0.18)', '#f59e0b', 1);
+        drawIsoLabel(ZONE_DOCK.x + 1.35, gy + gd / 2, 0.15, `GATE${g + 1}`, 11, '#fde68a', 'rgba(15,23,42,0.88)');
+      }
+
+      // 1. OFFICE PACKING (15.4m spanning above DOCK AREA + 4.0m walkway)
+      drawIsoBox(ZONE_OFFICE_PACKING.x, ZONE_OFFICE_PACKING.y, 0, ZONE_OFFICE_PACKING.w, ZONE_OFFICE_PACKING.d, 3.6, '#e2e8f0', '#94a3b8', '#cbd5e1', '#475569');
+      // Windows & roof AC units
+      drawIsoBox(ZONE_OFFICE_PACKING.x + 2.0, ZONE_OFFICE_PACKING.y + 1.4, 3.6, 1.5, 1.2, 0.7, '#cbd5e1', '#64748b', '#94a3b8');
+      drawIsoBox(ZONE_OFFICE_PACKING.x + 4.8, ZONE_OFFICE_PACKING.y + 1.4, 3.6, 1.5, 1.2, 0.7, '#cbd5e1', '#64748b', '#94a3b8');
+      drawIsoBox(ZONE_OFFICE_PACKING.x + 2.2, ZONE_OFFICE_PACKING.y + ZONE_OFFICE_PACKING.d - 0.08, 1.1, 4.2, 0.12, 1.3, '#bae6fd', '#0284c7', '#38bdf8');
+      drawIsoBox(ZONE_OFFICE_PACKING.x + 8.6, ZONE_OFFICE_PACKING.y + ZONE_OFFICE_PACKING.d - 0.08, 1.1, 4.2, 0.12, 1.3, '#bae6fd', '#0284c7', '#38bdf8');
+      drawIsoLabel(ZONE_OFFICE_PACKING.x + ZONE_OFFICE_PACKING.w / 2, ZONE_OFFICE_PACKING.y + ZONE_OFFICE_PACKING.d / 2, 4.2, 'OFFICE PACKING', 14, '#ffffff', 'rgba(15,23,42,0.88)');
+
+      // 2. ห้องน้ำ (Restroom — width 8.55m, teal accent band, male/female doors)
+      drawIsoBox(ZONE_RESTROOM.x, ZONE_RESTROOM.y, 0, ZONE_RESTROOM.w, ZONE_RESTROOM.d, 3.2, '#ccfbf1', '#0d9488', '#14b8a6', '#115e59');
+      drawIsoBox(ZONE_RESTROOM.x, ZONE_RESTROOM.y + ZONE_RESTROOM.d - 0.12, 2.55, ZONE_RESTROOM.w, 0.14, 0.45, '#5eead4', '#0f766e', '#14b8a6');
+      drawIsoBox(ZONE_RESTROOM.x + 1.6, ZONE_RESTROOM.y + ZONE_RESTROOM.d - 0.1, 0, 1.4, 0.15, 2.1, '#38bdf8', '#0284c7', '#0369a1');
+      drawIsoBox(ZONE_RESTROOM.x + 5.4, ZONE_RESTROOM.y + ZONE_RESTROOM.d - 0.1, 0, 1.4, 0.15, 2.1, '#f472b6', '#db2777', '#be185d');
+      drawIsoLabel(ZONE_RESTROOM.x + ZONE_RESTROOM.w / 2, ZONE_RESTROOM.y + ZONE_RESTROOM.d / 2, 3.7, 'ห้องน้ำ', 13, '#ffffff', 'rgba(15,118,110,0.92)');
+
+      // 3. STORE (Fenced Storage Area + STORE Office sharing ONE unified "STORE" label)
+      // 3a. Fenced General Storage Area (right of Restroom to end of Rack 5)
+      drawFloorRect(ZONE_STORE_FENCE.x, ZONE_STORE_FENCE.y, ZONE_STORE_FENCE.w, ZONE_STORE_FENCE.d, '#334155', '#94a3b8', 1.5);
+      drawIsoBox(ZONE_STORE_FENCE.x + 1.1, ZONE_STORE_FENCE.y + 1.1, 0, 1.8, 1.4, 1.2, '#d97706', '#92400e', '#b45309');
+      drawIsoBox(ZONE_STORE_FENCE.x + 3.8, ZONE_STORE_FENCE.y + 1.4, 0, 2.1, 1.6, 1.5, '#64748b', '#334155', '#475569');
+      drawIsoBox(ZONE_STORE_FENCE.x + 6.8, ZONE_STORE_FENCE.y + 2.6, 0, 1.7, 1.6, 1.2, '#ca8a04', '#854d0e', '#a16207');
+      const fx1 = ZONE_STORE_FENCE.x, fx2 = ZONE_STORE_FENCE.x + ZONE_STORE_FENCE.w;
+      const fy1 = ZONE_STORE_FENCE.y, fy2 = ZONE_STORE_FENCE.y + ZONE_STORE_FENCE.d;
+      const fh = 2.2;
+      drawLine3D(fx1, fy1, fh, fx2, fy1, fh, '#94a3b8', 1.2);
+      drawLine3D(fx1, fy2, fh, fx1 + 3.2, fy2, fh, '#cbd5e1', 1.5);
+      drawLine3D(fx1 + 5.2, fy2, fh, fx2, fy2, fh, '#cbd5e1', 1.5);
+      drawLine3D(fx1, fy2, fh * 0.5, fx1 + 3.2, fy2, fh * 0.5, '#94a3b8', 0.9);
+      drawLine3D(fx1 + 5.2, fy2, fh * 0.5, fx2, fy2, fh * 0.5, '#94a3b8', 0.9);
+      for (let fx = fx1; fx <= fx2 + 0.05; fx += 1.6) {
+        if (fx > fx1 + 3.3 && fx < fx1 + 5.1) continue; // Entrance gate opening
+        drawLine3D(fx, fy2, 0, fx, fy2, fh, '#cbd5e1', 1.1);
+      }
+
+      // 3b. STORE Office Building (end of Rack 5 to end of Rack 7, glass doors, windows, roof AC)
+      drawIsoBox(ZONE_STORE_OFFICE.x, ZONE_STORE_OFFICE.y, 0, ZONE_STORE_OFFICE.w, ZONE_STORE_OFFICE.d, 3.6, '#dbeafe', '#2563eb', '#3b82f6', '#1e40af');
+      drawIsoBox(ZONE_STORE_OFFICE.x + 1.2, ZONE_STORE_OFFICE.y + 1.4, 3.6, 1.3, 1.1, 0.65, '#e2e8f0', '#64748b', '#94a3b8');
+      drawIsoBox(ZONE_STORE_OFFICE.x + 3.1, ZONE_STORE_OFFICE.y + 1.4, 3.6, 1.3, 1.1, 0.65, '#e2e8f0', '#64748b', '#94a3b8');
+      // Front glass double doors + window
+      drawIsoBox(ZONE_STORE_OFFICE.x + 0.8, ZONE_STORE_OFFICE.y + ZONE_STORE_OFFICE.d - 0.08, 0, 1.9, 0.12, 2.2, '#e0f2fe', '#0284c7', '#38bdf8');
+      drawIsoBox(ZONE_STORE_OFFICE.x + 3.3, ZONE_STORE_OFFICE.y + ZONE_STORE_OFFICE.d - 0.08, 1.1, 1.8, 0.12, 1.2, '#e0f2fe', '#0284c7', '#38bdf8');
+
+      // Unified single "STORE" label centered across both Fenced Area & Office
+      const storeCenterX = (ZONE_STORE_FENCE.x + (ZONE_STORE_OFFICE.x + ZONE_STORE_OFFICE.w)) / 2;
+      drawIsoLabel(storeCenterX, TOP_Y + TOP_D / 2, 4.2, 'STORE', 16, '#ffffff', 'rgba(30,64,175,0.92)');
+
+      // 4.0m (400cm) Gap between STORE Office and CREATE
+      drawFloorRect(RACK7_END_X, TOP_Y, AISLE_GROUP, TOP_D, '#1e293b', '#facc15', 1.2);
+
+      // 4. CREATE (Shop Floor แผนกช่าง — from Rack 8 to far-right edge)
+      drawFloorRect(ZONE_CREATE.x, ZONE_CREATE.y, ZONE_CREATE.w, ZONE_CREATE.d, '#173836', '#10b981', 2);
+      // Epoxy floor grid lines + workbenches, tool cabinets, machinery
+      drawIsoBox(ZONE_CREATE.x + 1.0, ZONE_CREATE.y + 1.0, 0, 2.7, 1.2, 1.0, '#94a3b8', '#475569', '#64748b');
+      drawIsoBox(ZONE_CREATE.x + 4.5, ZONE_CREATE.y + 1.0, 0, 1.5, 1.1, 1.7, '#ef4444', '#991b1b', '#dc2626');
+      drawIsoBox(ZONE_CREATE.x + 6.9, ZONE_CREATE.y + 1.2, 0, 2.5, 1.7, 1.9, '#059669', '#065f46', '#047857');
+      drawIsoBox(ZONE_CREATE.x + 10.2, ZONE_CREATE.y + 1.0, 0, 2.5, 1.2, 1.0, '#94a3b8', '#475569', '#64748b');
+      drawIsoLabel(ZONE_CREATE.x + ZONE_CREATE.w / 2, ZONE_CREATE.y + ZONE_CREATE.d / 2, 2.6, 'CREATE', 16, '#a7f3d0', 'rgba(6,78,59,0.92)');
+
+      // Row Labels A-K along aisles
+      ROW_LETTERS.forEach((letter, idx) => {
+        const cy = idx * ROW_PITCH_Y + RACK_D / 2;
+        drawIsoLabel(-2.0, cy, 0.05, `ROW ${letter}`, 11, '#facc15');
+        drawIsoLabel(4 * RACK_W + 2.0, cy, 0.05, letter, 11, '#94a3b8');
+        drawIsoLabel(RACK7_END_X + 2.0, cy, 0.05, letter, 11, '#94a3b8');
+      });
+
+      // Bay Numbers 1-11 above Row A
+      for (let bay = 1; bay <= RACKS_PER_ROW; bay++) {
+        drawIsoLabel(getRackWorldX(bay) + RACK_W / 2, -1.5, 0.05, `${bay}`, 11, '#cbd5e1');
+      }
+    }
+
+    function drawStagingZone() {
+      const s = ZONE_STAGING;
+      const isHovered = hoveredEntity && hoveredEntity.type === 'staging';
+      const active = isHovered || highlightStaging;
+      drawFloorRect(
+        s.x, s.y, s.w, s.d,
+        active ? 'rgba(147, 51, 234, 0.50)' : 'rgba(126, 34, 206, 0.30)',
+        active ? '#fde047' : '#facc15',
+        active ? 3 : 2
+      );
+
+      const entries = getStagingEntries();
+      entries.slice(0, 12).forEach(([, rec], idx) => {
+        const col = idx % 6;
+        const row = Math.floor(idx / 6);
+        const px = s.x + 0.95 + col * 2.28;
+        const py = s.y + 0.8 + row * 2.0;
+        const colHex = getPartAccentColor(rec.partNo);
+        drawIsoBox(px, py, 0, 1.55, 1.35, 0.14, '#d97706', '#92400e', '#b45309');
+        drawIsoBox(px + 0.05, py + 0.05, 0.14, 1.45, 1.25, 0.88, shadeColor(colHex, 15), shadeColor(colHex, -20), colHex, 'rgba(15,23,42,0.55)');
+      });
+
+      drawIsoLabel(
+        s.x + s.w / 2, s.y + s.d / 2, 1.9,
+        `📦 จุดพักงาน (STAGING) • ${entries.length} รายการ`,
+        13, '#fef08a', 'rgba(88,28,135,0.92)'
+      );
+    }
+
+    function drawRack(rack) {
+      const { wx, wy, w, d, id } = rack;
+      const z2 = 1.45;
+      const z3 = 2.70;
+      const zTop = 3.85;
+
+      const isSelected = selectedRackId === id;
+      const isHovered = hoveredEntity && hoveredEntity.type === 'rack' && hoveredEntity.id === id;
+      const isHighlighted = highlightedRacks.has(id) || (flashRackId === id && Date.now() < flashUntil);
+
+      if (isSelected || isHovered || isHighlighted) {
+        const pulse = isHighlighted ? (0.42 + 0.32 * Math.sin(Date.now() / 150)) : 0.34;
+        const fill = isHighlighted ? `rgba(250, 204, 21, ${pulse})` : 'rgba(56, 189, 248, 0.32)';
+        const stroke = isHighlighted ? '#facc15' : '#38bdf8';
+        drawFloorRect(wx - 0.14, wy - 0.14, w + 0.28, d + 0.28, fill, stroke, 2.2);
+      } else {
+        drawFloorRect(wx, wy, w, d, 'rgba(15,23,42,0.45)', '#475569', 0.8);
+      }
+
+      // Back Uprights
+      drawLine3D(wx, wy, 0, wx, wy, zTop, '#64748b', 1.3);
+      drawLine3D(wx + w, wy, 0, wx + w, wy, zTop, '#64748b', 1.3);
+
+      // FLOOR TIER (L1): 3 columns (L, C, R) x Back/Front (B, F) x Down/Top (D, T)
+      const colW = w / 3;
+      const backY = wy + d * 0.27;
+      const frontY = wy + d * 0.74;
+      const drumR = Math.min(colW * 0.33, d * 0.20);
+      const drumH = 0.56;
+
+      for (let c = 0; c < 3; c++) {
+        const colCode = FLOOR_COLS[c].code;
+        const cx = wx + colW * (c + 0.5);
+
+        ['B', 'F'].forEach(depth => {
+          const cy = depth === 'B' ? backY : frontY;
+          const downRec = inventory[makeSlotKey(id, 'L1', `${colCode}_${depth}_D`)];
+          const topRec = inventory[makeSlotKey(id, 'L1', `${colCode}_${depth}_T`)];
+
+          if (downRec && downRec.batches.length > 0) {
+            drawIsoDrum(cx, cy, 0.02, drumR, drumH, getPartAccentColor(downRec.partNo));
+          }
+          if (topRec && topRec.batches.length > 0) {
+            const zBase = (downRec && downRec.batches.length > 0) ? (0.02 + drumH) : 0.02;
+            drawIsoDrum(cx, cy, zBase, drumR, drumH, getPartAccentColor(topRec.partNo));
+          }
+        });
+      }
+
+      // TIER 2 & TIER 3: 4 Pallets (P1..P4)
+      [{ lvl: 'L2', z: z2 }, { lvl: 'L3', z: z3 }].forEach(({ lvl, z }) => {
+        drawLine3D(wx, wy, z, wx + w, wy, z, '#c2410c', 1.3);
+        drawLine3D(wx, wy + d, z, wx + w, wy + d, z, '#f97316', 1.8);
+
+        const slotW = w / 4;
+        const padX = 0.055;
+        const pW = slotW - padX * 2;
+        const pD = d - 0.22;
+        const pH = 0.80;
+
+        for (let i = 0; i < 4; i++) {
+          const rec = inventory[makeSlotKey(id, lvl, `P${i + 1}`)];
+          if (rec && rec.batches && rec.batches.length > 0) {
+            const px = wx + i * slotW + padX;
+            const py = wy + 0.11;
+            const colHex = getPartAccentColor(rec.partNo);
+            drawIsoBox(px, py, z + 0.02, pW, pD, 0.11, '#d97706', '#92400e', '#b45309');
+            drawIsoBox(px + 0.02, py + 0.03, z + 0.13, pW - 0.04, pD - 0.06, pH,
+              shadeColor(colHex, 18), shadeColor(colHex, -22), colHex, 'rgba(15,23,42,0.55)');
+          }
+        }
+      });
+
+      // Front Uprights
+      drawLine3D(wx, wy + d, 0, wx, wy + d, zTop, '#94a3b8', 1.5);
+      drawLine3D(wx + w, wy + d, 0, wx + w, wy + d, zTop, '#94a3b8', 1.5);
+
+      if (camera.zoom > 0.85 || isHovered || isSelected || isHighlighted) {
+        drawIsoLabel(wx + w / 2, wy + d / 2, zTop + 0.35, id, 10, isHighlighted ? '#fef08a' : '#f8fafc', 'rgba(15,23,42,0.78)');
+      }
+    }
+
+    function renderFrame() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, rect.height);
+      grad.addColorStop(0, '#0b1120');
+      grad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      drawFacilityZones();
+      for (let i = 0; i < racks.length; i++) drawRack(racks[i]);
+      drawStagingZone();
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    /*************************************************************************
+     * 7. HIT TESTING & MOUSE / TOUCH CAMERA INTERACTION
+     *************************************************************************/
+    function pointInPoly(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].x, yi = poly[i].y;
+        const xj = poly[j].x, yj = poly[j].y;
+        const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function hitTest(sx, sy) {
+      const s = ZONE_STAGING;
+      const stgPoly = [
+        worldToScreen(s.x, s.y, 0),
+        worldToScreen(s.x + s.w, s.y, 0),
+        worldToScreen(s.x + s.w, s.y + s.d, 0),
+        worldToScreen(s.x, s.y + s.d, 0)
+      ];
+      if (pointInPoly(sx, sy, stgPoly)) return { type: 'staging' };
+
+      for (let i = racks.length - 1; i >= 0; i--) {
+        const r = racks[i];
+        const hexPoly = [
+          worldToScreen(r.wx, r.wy, 3.85),
+          worldToScreen(r.wx + r.w, r.wy, 3.85),
+          worldToScreen(r.wx + r.w, r.wy, 0),
+          worldToScreen(r.wx + r.w, r.wy + r.d, 0),
+          worldToScreen(r.wx, r.wy + r.d, 0),
+          worldToScreen(r.wx, r.wy + r.d, 3.85)
+        ];
+        if (pointInPoly(sx, sy, hexPoly)) return { type: 'rack', id: r.id };
+      }
+      return null;
+    }
+
+    let isDragging = false;
+    let dragMoved = false;
+    let lastX = 0, lastY = 0;
+    let pinchDist = 0;
+
+    function zoomAt(mx, my, factor) {
+      const nextZoom = Math.max(0.35, Math.min(2.8, camera.zoom * factor));
+      const ratio = nextZoom / camera.zoom;
+      camera.x = mx - (mx - camera.x) * ratio;
+      camera.y = my - (my - camera.y) * ratio;
+      camera.zoom = nextZoom;
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      dragMoved = false;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (isDragging) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+        camera.x += dx;
+        camera.y += dy;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        return;
+      }
+
+      const hit = hitTest(sx, sy);
+      hoveredEntity = hit;
+      const tip = document.getElementById('hoverTooltip');
+      if (hit && hit.type === 'rack') {
+        const st = countRackStats(hit.id);
+        tip.textContent = `Rack ${hit.id} • ${st.occupied}/20 ช่อง • ${st.totalQty.toLocaleString()} ชิ้น`;
+        tip.style.left = `${e.clientX + 14}px`;
+        tip.style.top = `${e.clientY + 14}px`;
+        tip.classList.remove('hidden');
+        canvas.style.cursor = 'pointer';
+      } else if (hit && hit.type === 'staging') {
+        const entries = getStagingEntries();
+        tip.textContent = `📦 จุดพักงาน (STAGING) • ${entries.length} รายการ (แตะเพื่อเปิด)`;
+        tip.style.left = `${e.clientX + 14}px`;
+        tip.style.top = `${e.clientY + 14}px`;
+        tip.classList.remove('hidden');
+        canvas.style.cursor = 'pointer';
+      } else {
+        tip.classList.add('hidden');
+        canvas.style.cursor = 'grab';
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      if (!dragMoved) {
+        const rect = canvas.getBoundingClientRect();
+        const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+        if (hit && hit.type === 'rack') openRackModal(hit.id);
+        else if (hit && hit.type === 'staging') openStagingModal();
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.12 : 0.89);
+    }, { passive: false });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        isDragging = true;
+        dragMoved = false;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (e.touches.length === 1 && isDragging) {
+        const dx = e.touches[0].clientX - lastX;
+        const dy = e.touches[0].clientY - lastY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+        camera.x += dx;
+        camera.y += dy;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (pinchDist > 0) {
+          const rect = canvas.getBoundingClientRect();
+          const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+          const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+          zoomAt(mx, my, d / pinchDist);
+        }
+        pinchDist = d;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (isDragging && !dragMoved && e.changedTouches.length === 1) {
+        const rect = canvas.getBoundingClientRect();
+        const t = e.changedTouches[0];
+        const hit = hitTest(t.clientX - rect.left, t.clientY - rect.top);
+        if (hit && hit.type === 'rack') openRackModal(hit.id);
+        else if (hit && hit.type === 'staging') openStagingModal();
+      }
+      isDragging = false;
+      pinchDist = 0;
+    });
+
+    document.getElementById('btnZoomIn').onclick = () => {
+      const r = canvas.getBoundingClientRect();
+      zoomAt(r.width / 2, r.height / 2, 1.2);
+    };
+    document.getElementById('btnZoomOut').onclick = () => {
+      const r = canvas.getBoundingClientRect();
+      zoomAt(r.width / 2, r.height / 2, 0.82);
+    };
+    document.getElementById('btnResetCam').onclick = resetCamera;
+
+    /*************************************************************************
+     * 8. RACK INSPECTOR MODAL (20 SLOTS)
+     *************************************************************************/
+    let activeRackId = null;
+
+    function openRackModal(rackId) {
+      activeRackId = rackId;
+      selectedRackId = rackId;
+      renderRackModal();
+      document.getElementById('rackModal').classList.remove('hidden');
+    }
+
+    function closeRackModal() {
+      document.getElementById('rackModal').classList.add('hidden');
+      activeRackId = null;
+    }
+
+    function buildSlotCardHTML(slotKey, shortTitle, compact = false) {
+      const rec = inventory[slotKey];
+      const hasStock = rec && rec.batches && rec.batches.length > 0;
+      if (!hasStock) {
+        return `
+          <button type="button" data-slot="${slotKey}" class="slot-btn w-full ${compact ? 'p-1.5' : 'p-2.5'} rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-blue-500 hover:bg-blue-50/50 text-left transition flex flex-col justify-between min-h-[64px]">
+            <span class="text-[10px] font-bold text-slate-400">${shortTitle}</span>
+            <span class="text-xs font-bold text-blue-600 mt-1">+ ว่าง</span>
+          </button>`;
+      }
+      const total = getSlotTotalQty(rec);
+      const count = rec.batches.length;
+      const accent = getPartAccentColor(rec.partNo);
+      return `
+        <button type="button" data-slot="${slotKey}" class="slot-btn w-full ${compact ? 'p-1.5' : 'p-2.5'} rounded-xl border border-slate-200 bg-white hover:shadow-md text-left transition relative overflow-hidden min-h-[64px]"
+          style="border-left: 4px solid ${accent};">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-bold text-slate-500 truncate">${shortTitle}</span>
+            ${count > 1 ? `<span class="bg-amber-100 text-amber-800 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0">${count} ก้อน</span>` : ''}
+          </div>
+          <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">${escapeHtml(rec.partNo)}</div>
+          <div class="text-[11px] font-bold text-emerald-700">${total.toLocaleString()} ชิ้น</div>
+        </button>`;
+    }
+
+    function renderRackModal() {
+      if (!activeRackId) return;
+      const rack = rackMap[activeRackId];
+      const st = countRackStats(activeRackId);
+      document.getElementById('rackModalBadge').textContent = activeRackId;
+      document.getElementById('rackModalTitle').textContent = `Rack ${activeRackId} (Row ${rack.row} • Bay ${rack.bay})`;
+      document.getElementById('rackModalSub').textContent = `ใช้งาน ${st.occupied} / 20 ช่อง • รวม ${st.totalQty.toLocaleString()} ชิ้น`;
+
+      const body = document.getElementById('rackModalBody');
+      body.innerHTML = `
+        <!-- LEVEL 3: 4 PALLETS -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs sm:text-sm font-extrabold text-orange-600">ชั้นที่ 3 (คานที่ 2 • 4 พาเลท)</span>
+            <span class="text-[11px] text-slate-400">เลท 1 • เลท 2 • เลท 3 • เลท 4</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${LEVEL_3_POS.map(p => buildSlotCardHTML(makeSlotKey(activeRackId, 'L3', p.pos), p.label)).join('')}
+          </div>
+          <div class="rack-beam-bar mt-3"></div>
+        </div>
+
+        <!-- LEVEL 2: 4 PALLETS -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs sm:text-sm font-extrabold text-orange-600">ชั้นที่ 2 (คานที่ 1 • 4 พาเลท)</span>
+            <span class="text-[11px] text-slate-400">เลท 1 • เลท 2 • เลท 3 • เลท 4</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${LEVEL_2_POS.map(p => buildSlotCardHTML(makeSlotKey(activeRackId, 'L2', p.pos), p.label)).join('')}
+          </div>
+          <div class="rack-beam-bar mt-3"></div>
+        </div>
+
+        <!-- LEVEL 1 (FLOOR): 3 COLS x BACK/FRONT x TOP/BOTTOM = 12 SLOTS -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs sm:text-sm font-extrabold text-sky-700">ชั้นพื้น (ชั้นที่ 1 • 3 แนว × ตั้งหลัง/หน้า × ถังบน/ล่าง = 12 ช่อง)</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${FLOOR_COLS.map(col => `
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 space-y-2">
+                <div class="text-xs font-extrabold text-center text-slate-700 pb-1 border-b border-slate-200">แนว${col.name} (${col.code})</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="space-y-1.5">
+                    <div class="text-[10px] font-bold text-center text-slate-600 bg-slate-200/80 rounded-lg py-0.5">ตั้งหลัง (Back)</div>
+                    ${buildSlotCardHTML(makeSlotKey(activeRackId, 'L1', `${col.code}_B_T`), 'ถังบน', true)}
+                    ${buildSlotCardHTML(makeSlotKey(activeRackId, 'L1', `${col.code}_B_D`), 'ถังล่าง', true)}
+                  </div>
+                  <div class="space-y-1.5">
+                    <div class="text-[10px] font-bold text-center text-sky-700 bg-sky-100 rounded-lg py-0.5">ตั้งหน้า (Front)</div>
+                    ${buildSlotCardHTML(makeSlotKey(activeRackId, 'L1', `${col.code}_F_T`), 'ถังบน', true)}
+                    ${buildSlotCardHTML(makeSlotKey(activeRackId, 'L1', `${col.code}_F_D`), 'ถังล่าง', true)}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-300 mt-3"></div>
+        </div>
+      `;
+
+      body.querySelectorAll('.slot-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sk = btn.dataset.slot;
+          const rec = inventory[sk];
+          if (rec && rec.batches && rec.batches.length > 0) openSlotModal(sk);
+          else openBatchForm({ mode: 'add', slotKey: sk });
+        });
+      });
+    }
+
+    document.getElementById('btnCloseRackModal').onclick = closeRackModal;
+
+    /*************************************************************************
+     * 9. OCCUPIED SLOT DETAIL MODAL (MULTI-LOT / FIFO / PARTIAL / EDIT / MOVE)
+     *************************************************************************/
+    let activeSlotKey = null;
+
+    function openSlotModal(slotKey) {
+      activeSlotKey = slotKey;
+      renderSlotModal();
+      document.getElementById('slotModal').classList.remove('hidden');
+    }
+
+    function closeSlotModal() {
+      document.getElementById('slotModal').classList.add('hidden');
+      activeSlotKey = null;
+    }
+
+    function renderSlotModal() {
+      if (!activeSlotKey) return;
+      const rec = inventory[activeSlotKey];
+      if (!rec || !rec.batches || rec.batches.length === 0) {
+        closeSlotModal();
+        refreshOpenViews();
+        return;
+      }
+
+      const totalQty = getSlotTotalQty(rec);
+      const sorted = sortBatchesFifo(rec.batches);
+
+      document.getElementById('slotModalLocation').textContent = getSlotHumanName(activeSlotKey);
+      document.getElementById('slotModalPart').textContent = `Part No. ${rec.partNo} • รวม ${totalQty.toLocaleString()} ชิ้น (${sorted.length} ก้อน)`;
+
+      const body = document.getElementById('slotModalBody');
+      body.innerHTML = `
+        <div class="flex flex-wrap gap-2">
+          <button id="btnAddBatchSamePart" type="button" class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-3 py-2 text-xs font-extrabold shadow">
+            + เพิ่มก้อนใหม่ (Part ${escapeHtml(rec.partNo)})
+          </button>
+          <button id="btnOpenFifo" type="button" class="bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl px-3 py-2 text-xs font-extrabold shadow">
+            ⚡ เบิกแบบ FIFO
+          </button>
+          <button id="btnMoveWholeSlot" type="button" class="bg-sky-600 hover:bg-sky-700 text-white rounded-xl px-3 py-2 text-xs font-extrabold shadow">
+            ⇄ ย้ายทั้งช่อง
+          </button>
+          <button id="btnClearWholeSlot" type="button" class="bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-3 py-2 text-xs font-extrabold shadow ml-auto">
+            🗑️ นำออกทั้งหมด
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          ${sorted.map((b, idx) => `
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="bg-slate-800 text-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-lg">ก้อนที่ ${idx + 1} ${idx === 0 ? '(FIFO เก่าสุด)' : ''}</span>
+                    <span class="text-sm font-extrabold text-slate-900">ID: ${escapeHtml(b.itemId || '-')}</span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-3">
+                    <span>Lot: <b class="text-slate-800">${escapeHtml(b.lot || '-')}</b></span>
+                    <span>Die: <b class="text-slate-800">${escapeHtml(b.dieMark || '-')}</b></span>
+                    <span>เวลา: <b class="text-slate-600">${formatShortTimestamp(b.updatedAt)}</b></span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-lg font-extrabold text-emerald-700">${Number(b.qty).toLocaleString()}</div>
+                  <div class="text-[10px] font-bold text-slate-400">ชิ้น</div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                <button type="button" data-act="toggle-partial" data-bid="${b.batchId}" class="bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg px-2.5 py-1.5 text-xs font-bold">เบิกบางส่วน</button>
+                <button type="button" data-act="pick-all" data-bid="${b.batchId}" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-lg px-2.5 py-1.5 text-xs font-bold">เบิกหมดก้อน</button>
+                <button type="button" data-act="edit" data-bid="${b.batchId}" class="bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-bold">แก้ไข</button>
+                <button type="button" data-act="move-batch" data-bid="${b.batchId}" class="bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg px-2.5 py-1.5 text-xs font-bold">⇄ ย้ายก้อน</button>
+                <button type="button" data-act="delete" data-bid="${b.batchId}" class="bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-2.5 py-1.5 text-xs font-bold ml-auto">ลบ</button>
+              </div>
+
+              <div id="partial-${b.batchId}" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center gap-2">
+                <input type="number" min="1" placeholder="จำนวนที่เบิก (มี ${b.qty})"
+                  class="partial-input flex-1 bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs font-bold focus:outline-none" />
+                <button type="button" data-act="confirm-partial" data-bid="${b.batchId}"
+                  class="bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg px-3 py-1.5 text-xs font-extrabold">ยืนยันตัดยอด</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      document.getElementById('btnAddBatchSamePart').onclick = () => {
+        openBatchForm({ mode: 'add', slotKey: activeSlotKey, lockedPartNo: rec.partNo });
+      };
+      document.getElementById('btnOpenFifo').onclick = () => openFifoModal(activeSlotKey);
+      document.getElementById('btnMoveWholeSlot').onclick = () => openMoveModal({ mode: 'slot', sourceSlotKey: activeSlotKey });
+      document.getElementById('btnClearWholeSlot').onclick = () => {
+        showConfirm(
+          'ยืนยันนำออกทั้งหมด?',
+          `ต้องการนำสินค้า Part ${rec.partNo} ทั้งหมด ${totalQty.toLocaleString()} ชิ้น ออกจาก ${getSlotHumanName(activeSlotKey)} ใช่หรือไม่?`,
+          async () => {
+            const sk = activeSlotKey;
+            delete inventory[sk];
+            saveLocalCache();
+            closeSlotModal();
+            refreshOpenViews();
+            await syncUpsertOrDeleteSlot(sk, 'นำสินค้าออกทั้งหมดเรียบร้อยแล้ว');
+          }
+        );
+      };
+
+      body.querySelectorAll('[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.act;
+          const bid = btn.dataset.bid;
+          const batch = rec.batches.find(x => x.batchId === bid);
+          if (!batch) return;
+
+          if (act === 'toggle-partial') {
+            document.getElementById(`partial-${bid}`).classList.toggle('hidden');
+          } else if (act === 'confirm-partial') {
+            const inp = document.querySelector(`#partial-${bid} .partial-input`);
+            const val = parseInt(inp.value, 10);
+            if (!val || val <= 0) return showToast('กรุณากรอกจำนวนที่ต้องการเบิก', 'error');
+            deductBatchQty(activeSlotKey, bid, val, false);
+          } else if (act === 'pick-all') {
+            showConfirm('ยืนยันเบิกหมดก้อน?', `เบิก ID: ${batch.itemId} จำนวน ${batch.qty} ชิ้น ออกทั้งหมดใช่หรือไม่?`, () => {
+              deductBatchQty(activeSlotKey, bid, batch.qty, false);
+            });
+          } else if (act === 'edit') {
+            openBatchForm({ mode: 'edit', slotKey: activeSlotKey, batch });
+          } else if (act === 'move-batch') {
+            openMoveModal({ mode: 'batch', sourceSlotKey: activeSlotKey, batchId: bid });
+          } else if (act === 'delete') {
+            showConfirm('ยืนยันลบรายการนี้?', `ลบ ID: ${batch.itemId} (${batch.qty} ชิ้น) ออกจากช่องนี้ใช่หรือไม่?`, () => {
+              deductBatchQty(activeSlotKey, bid, batch.qty, true);
+            });
+          }
+        });
+      });
+    }
+
+    async function deductBatchQty(slotKey, batchId, amount, isDelete = false) {
+      const rec = inventory[slotKey];
+      if (!rec) return;
+      const idx = rec.batches.findIndex(b => b.batchId === batchId);
+      if (idx === -1) return;
+
+      const picked = Math.min(Number(rec.batches[idx].qty), amount);
+      rec.batches[idx].qty = Math.max(0, Number(rec.batches[idx].qty) - amount);
+      rec.batches[idx].updatedAt = new Date().toISOString();
+      if (rec.batches[idx].qty <= 0) rec.batches.splice(idx, 1);
+
+      if (rec.batches.length === 0) {
+        delete inventory[slotKey];
+      } else {
+        rec.totalQty = getSlotTotalQty(rec);
+        rec.updatedAt = new Date().toISOString();
+      }
+
+      saveLocalCache();
+      refreshOpenViews();
+      await syncUpsertOrDeleteSlot(
+        slotKey,
+        isDelete ? 'ลบรายการสินค้าเรียบร้อยแล้ว' : `เบิกออก ${picked.toLocaleString()} ชิ้น เรียบร้อยแล้ว`
+      );
+    }
+
+    document.getElementById('btnCloseSlotModal').onclick = closeSlotModal;
+
+    /*************************************************************************
+     * 10. ADD / EDIT BATCH FORM (+ PULL FROM STAGING FOR EMPTY RACK SLOTS)
+     *************************************************************************/
+    let batchFormCtx = null;
+
+    function openBatchForm(ctx) {
+      batchFormCtx = ctx;
+      const isEdit = ctx.mode === 'edit';
+      document.getElementById('batchFormTitle').textContent = isEdit
+        ? 'แก้ไขข้อมูลก้อนสินค้า'
+        : (ctx.isStaging ? '+ รับสินค้าเข้าจุดพักงาน' : '+ รับสินค้าเข้าช่อง');
+      document.getElementById('batchFormSub').textContent = ctx.isStaging
+        ? '📦 จุดพักงาน (STAGING ZONE)'
+        : getSlotHumanName(ctx.slotKey);
+
+      const fId = document.getElementById('fItemId');
+      const fPart = document.getElementById('fPartNo');
+      const fLot = document.getElementById('fLot');
+      const fDie = document.getElementById('fDie');
+      const fQty = document.getElementById('fQty');
+      const lockNote = document.getElementById('fPartLockNote');
+      const errBox = document.getElementById('batchFormError');
+      errBox.classList.add('hidden');
+
+      // Show "Pull from Staging" option when opening an empty Rack slot & Staging has items
+      const banner = document.getElementById('pullFromStagingBanner');
+      const pickerList = document.getElementById('stagingPickerList');
+      pickerList.classList.add('hidden');
+      const stagingItems = getStagingEntries();
+      const canPull = !isEdit && !ctx.isStaging && !ctx.lockedPartNo && stagingItems.length > 0;
+      banner.classList.toggle('hidden', !canPull);
+
+      if (canPull) {
+        document.getElementById('btnToggleStagingPicker').textContent = `📥 ดึงจากจุดพักงาน (${stagingItems.length})`;
+        pickerList.innerHTML = stagingItems.map(([stgKey, rec]) => `
+          <button type="button" data-pull-stg="${stgKey}"
+            class="w-full text-left bg-white hover:bg-purple-100 border border-purple-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-slate-900 truncate">Part ${escapeHtml(rec.partNo)} (${getSlotTotalQty(rec).toLocaleString()} ชิ้น)</div>
+              <div class="text-[10px] text-slate-500 truncate">${parseSlotKey(stgKey).pos} • ID: ${escapeHtml(rec.batches.map(b => b.itemId).join(', '))}</div>
+            </div>
+            <span class="bg-purple-600 text-white text-[10px] font-extrabold px-2 py-1 rounded-lg shrink-0">เลือกวาง</span>
+          </button>
+        `).join('');
+
+        pickerList.querySelectorAll('[data-pull-stg]').forEach(btn => {
+          btn.onclick = () => {
+            const stgKey = btn.dataset.pullStg;
+            const stgRec = inventory[stgKey];
+            if (!stgRec || !batchFormCtx) return;
+            const destKey = batchFormCtx.slotKey;
+            showConfirm(
+              'ยืนยันดึงสินค้าจากจุดพักงาน?',
+              `นำสินค้า Part ${stgRec.partNo} (${getSlotTotalQty(stgRec).toLocaleString()} ชิ้น) จาก ${getSlotHumanName(stgKey)} มาวางที่ ${getSlotHumanName(destKey)} ใช่หรือไม่?`,
+              async () => {
+                inventory[destKey] = { ...stgRec, updatedAt: new Date().toISOString() };
+                delete inventory[stgKey];
+                saveLocalCache();
+                closeBatchForm();
+                refreshOpenViews();
+                await syncBatchSlots([stgKey, destKey], `ดึงสินค้ามาวางที่ ${getSlotHumanName(destKey)} เรียบร้อยแล้ว`);
+              }
+            );
+          };
+        });
+      }
+
+      if (isEdit) {
+        const rec = inventory[ctx.slotKey];
+        fId.value = ctx.batch.itemId || '';
+        fPart.value = rec.partNo || '';
+        fPart.disabled = true;
+        lockNote.classList.remove('hidden');
+        fLot.value = ctx.batch.lot || '';
+        fDie.value = ctx.batch.dieMark || '';
+        fQty.value = ctx.batch.qty || '';
+      } else {
+        fId.value = '';
+        fLot.value = '';
+        fDie.value = '';
+        fQty.value = '';
+        if (ctx.lockedPartNo) {
+          fPart.value = ctx.lockedPartNo;
+          fPart.disabled = true;
+          lockNote.classList.remove('hidden');
+        } else {
+          fPart.value = '';
+          fPart.disabled = false;
+          lockNote.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('batchFormModal').classList.remove('hidden');
+      setTimeout(() => fId.focus(), 60);
+    }
+
+    function closeBatchForm() {
+      document.getElementById('batchFormModal').classList.add('hidden');
+      batchFormCtx = null;
+    }
+
+    document.getElementById('btnToggleStagingPicker').onclick = () => {
+      document.getElementById('stagingPickerList').classList.toggle('hidden');
+    };
+    document.getElementById('btnCloseBatchForm').onclick = closeBatchForm;
+    document.getElementById('btnCancelBatchForm').onclick = closeBatchForm;
+    document.getElementById('btnScanFormId').onclick = () => {
+      openScanner((code) => {
+        document.getElementById('fItemId').value = code;
+        showToast(`สแกนไอดี: ${code}`, 'success');
+      });
+    };
+
+    document.getElementById('batchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!batchFormCtx) return;
+
+      const itemId = cleanStr(document.getElementById('fItemId').value);
+      const partNo = cleanStr(document.getElementById('fPartNo').value);
+      const lot = cleanStr(document.getElementById('fLot').value);
+      const dieMark = cleanStr(document.getElementById('fDie').value);
+      const qty = parseInt(document.getElementById('fQty').value, 10);
+      const errBox = document.getElementById('batchFormError');
+
+      if (!itemId || !partNo || !qty || qty <= 0) {
+        errBox.textContent = 'กรุณากรอก ไอดี (itemId), Part No. และจำนวนที่มากกว่า 0';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      // Duplicate itemId validation across all Racks + Staging
+      const dup = findDuplicateItemId(itemId, batchFormCtx.mode === 'edit' ? batchFormCtx.batch.batchId : null);
+      if (dup) {
+        errBox.textContent = `❌ พบไอดี "${itemId}" ซ้ำในระบบแล้วที่: ${getSlotHumanName(dup.slotKey)}`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const commitSave = async () => {
+        const nowIso = new Date().toISOString();
+        const targetKey = batchFormCtx.isStaging ? getNextStagingKey() : batchFormCtx.slotKey;
+
+        if (batchFormCtx.mode === 'edit') {
+          const rec = inventory[targetKey];
+          const b = rec && rec.batches.find(x => x.batchId === batchFormCtx.batch.batchId);
+          if (b) {
+            b.itemId = itemId;
+            b.lot = lot;
+            b.dieMark = dieMark;
+            b.qty = qty;
+            b.updatedAt = nowIso;
+            rec.totalQty = getSlotTotalQty(rec);
+            rec.updatedAt = nowIso;
+          }
+        } else {
+          if (!inventory[targetKey]) {
+            inventory[targetKey] = { partNo, batches: [], totalQty: 0, updatedAt: nowIso };
+          }
+          const bid = uid();
+          inventory[targetKey].batches.push({
+            id: bid,
+            batchId: bid,
+            itemId,
+            partNo: inventory[targetKey].partNo,
+            lot,
+            dieMark,
+            qty,
+            updatedAt: nowIso
+          });
+          inventory[targetKey].totalQty = getSlotTotalQty(inventory[targetKey]);
+          inventory[targetKey].updatedAt = nowIso;
+        }
+
+        saveLocalCache();
+        closeBatchForm();
+        refreshOpenViews();
+        await syncUpsertOrDeleteSlot(targetKey, 'บันทึกข้อมูลสินค้าเรียบร้อยแล้ว');
+      };
+
+      if (batchFormCtx.isStaging) {
+        showConfirm(
+          'ยืนยันวางสินค้าในจุดพักงาน?',
+          `ยืนยันรับสินค้า Part ${partNo} (ID: ${itemId} • ${qty.toLocaleString()} ชิ้น) เข้าโซนจุดพักงาน (STAGING ZONE) ใช่หรือไม่?`,
+          commitSave
+        );
+      } else {
+        commitSave();
+      }
+    });
+
+    /*************************************************************************
+     * 11. FIFO PICKING MODAL
+     *************************************************************************/
+    let fifoSlotKey = null;
+
+    function openFifoModal(slotKey) {
+      fifoSlotKey = slotKey;
+      const rec = inventory[slotKey];
+      if (!rec) return;
+      const total = getSlotTotalQty(rec);
+      document.getElementById('fifoSub').textContent = `Part ${rec.partNo} • คงเหลือรวม ${total.toLocaleString()} ชิ้น`;
+      const inp = document.getElementById('fifoQtyInput');
+      inp.value = '';
+      inp.max = total;
+      updateFifoPreview();
+      document.getElementById('fifoModal').classList.remove('hidden');
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    function updateFifoPreview() {
+      const rec = inventory[fifoSlotKey];
+      const prev = document.getElementById('fifoPreview');
+      const btn = document.getElementById('btnConfirmFifo');
+      if (!rec) return;
+      const total = getSlotTotalQty(rec);
+      const req = parseInt(document.getElementById('fifoQtyInput').value, 10) || 0;
+
+      if (req <= 0) {
+        prev.innerHTML = `<span class="text-slate-500">กรอกจำนวนเพื่อดูแผนการตัดยอดแบบ FIFO ล่วงหน้า</span>`;
+        btn.disabled = true;
+        return;
+      }
+      if (req > total) {
+        prev.innerHTML = `<span class="text-rose-600 font-bold">จำนวนที่ขอเบิก (${req.toLocaleString()}) มากกว่ายอดคงเหลือรวม (${total.toLocaleString()})</span>`;
+        btn.disabled = true;
+        return;
+      }
+
+      const sorted = sortBatchesFifo(rec.batches);
+      let remain = req;
+      const lines = [];
+      for (const b of sorted) {
+        if (remain <= 0) break;
+        const take = Math.min(b.qty, remain);
+        remain -= take;
+        lines.push(`
+          <div class="flex justify-between gap-2">
+            <span>ID <b>${escapeHtml(b.itemId || '-')}</b> (Lot ${escapeHtml(b.lot || '-')})</span>
+            <span class="font-extrabold text-amber-700 shrink-0">-${take.toLocaleString()} (เหลือ ${(b.qty - take).toLocaleString()})</span>
+          </div>`);
+      }
+      prev.innerHTML = `<div class="font-bold text-slate-700 mb-1">แผนการตัดยอดตามลำดับ FIFO:</div>` + lines.join('');
+      btn.disabled = false;
+    }
+
+    document.getElementById('fifoQtyInput').addEventListener('input', updateFifoPreview);
+    document.getElementById('btnCloseFifo').onclick = () => document.getElementById('fifoModal').classList.add('hidden');
+    document.getElementById('btnCancelFifo').onclick = () => document.getElementById('fifoModal').classList.add('hidden');
+    document.getElementById('btnConfirmFifo').onclick = async () => {
+      const rec = inventory[fifoSlotKey];
+      const req = parseInt(document.getElementById('fifoQtyInput').value, 10) || 0;
+      if (!rec || req <= 0) return;
+
+      const sorted = sortBatchesFifo(rec.batches);
+      let remain = req;
+      for (let i = 0; i < sorted.length && remain > 0; i++) {
+        const take = Math.min(sorted[i].qty, remain);
+        sorted[i].qty -= take;
+        remain -= take;
+      }
+      const nextBatches = sorted.filter(b => b.qty > 0);
+      const targetKey = fifoSlotKey;
+      if (nextBatches.length === 0) {
+        delete inventory[targetKey];
+      } else {
+        rec.batches = nextBatches;
+        rec.totalQty = getSlotTotalQty(rec);
+        rec.updatedAt = new Date().toISOString();
+      }
+
+      saveLocalCache();
+      document.getElementById('fifoModal').classList.add('hidden');
+      refreshOpenViews();
+      await syncUpsertOrDeleteSlot(targetKey, `เบิกแบบ FIFO จำนวน ${req.toLocaleString()} ชิ้น เรียบร้อยแล้ว`);
+    };
+
+    /*************************************************************************
+     * 12. MOVE PRODUCT MODAL (STRICT NO AUTO-MERGE + SWAP + STAGING)
+     *************************************************************************/
+    let moveCtx = null; // { mode: 'slot' | 'batch', sourceSlotKey, batchId? }
+
+    function populateMoveSelectors() {
+      const rSel = document.getElementById('moveRow');
+      const bSel = document.getElementById('moveBay');
+      rSel.innerHTML = ROW_LETTERS.map(r => `<option value="${r}">Row ${r}</option>`).join('');
+      bSel.innerHTML = Array.from({ length: RACKS_PER_ROW }, (_, i) => `<option value="${i + 1}">Bay / Rack ${i + 1}</option>`).join('');
+      updateMovePosOptions();
+    }
+
+    function updateMovePosOptions() {
+      const lvl = document.getElementById('moveLevel').value;
+      const pSel = document.getElementById('movePos');
+      const list = lvl === 'L3' ? LEVEL_3_POS : lvl === 'L2' ? LEVEL_2_POS : LEVEL_1_POS;
+      pSel.innerHTML = list.map(p => `<option value="${p.pos}">${p.label}</option>`).join('');
+      evaluateMoveDestination();
+    }
+
+    function openMoveModal(ctx) {
+      moveCtx = ctx;
+      const isFromStaging = ctx.sourceSlotKey.startsWith('STAGING|STG|');
+      const rec = inventory[ctx.sourceSlotKey];
+      if (!rec) return;
+
+      document.getElementById('moveModalTitle').textContent = ctx.mode === 'batch'
+        ? '⇄ ย้ายก้อนสินค้า'
+        : (isFromStaging ? '⇄ ย้ายสินค้าจากจุดพักงานขึ้น Rack' : '⇄ ย้ายทั้งช่อง');
+      document.getElementById('moveModalSource').textContent = `ต้นทาง: ${getSlotHumanName(ctx.sourceSlotKey)} (Part ${rec.partNo})`;
+      document.getElementById('moveSwapCheck').checked = false;
+      document.getElementById('moveStagingBox').classList.toggle('hidden', isFromStaging);
+
+      populateMoveSelectors();
+      document.getElementById('moveModal').classList.remove('hidden');
+    }
+
+    function evaluateMoveDestination() {
+      if (!moveCtx) return;
+      const row = document.getElementById('moveRow').value;
+      const bay = document.getElementById('moveBay').value;
+      const lvl = document.getElementById('moveLevel').value;
+      const pos = document.getElementById('movePos').value;
+      const destKey = makeSlotKey(`${row}${bay}`, lvl, pos);
+
+      const statusBox = document.getElementById('moveStatusBox');
+      const swapWrap = document.getElementById('moveSwapWrap');
+      const swapCheck = document.getElementById('moveSwapCheck');
+      const btnConfirm = document.getElementById('btnConfirmMove');
+
+      if (destKey === moveCtx.sourceSlotKey) {
+        statusBox.className = 'rounded-2xl p-3.5 text-xs border bg-slate-100 border-slate-300 text-slate-600 font-semibold';
+        statusBox.textContent = 'ตำแหน่งปลายทางเป็นช่องเดียวกับต้นทาง กรุณาเลือกช่องอื่น';
+        swapWrap.classList.add('hidden');
+        btnConfirm.disabled = true;
+        return;
+      }
+
+      const destRec = inventory[destKey];
+      const hasDestStock = destRec && destRec.batches && destRec.batches.length > 0;
+
+      if (!hasDestStock) {
+        statusBox.className = 'rounded-2xl p-3.5 text-xs border bg-emerald-50 border-emerald-300 text-emerald-800 font-bold';
+        statusBox.textContent = `✅ ช่องปลายทาง (${getSlotHumanName(destKey)}) ว่าง — พร้อมย้ายสินค้า`;
+        swapWrap.classList.add('hidden');
+        btnConfirm.disabled = false;
+      } else {
+        // STRICT NO AUTO-MERGE RULE (EVEN IF IDENTICAL PART NO.)
+        const destQty = getSlotTotalQty(destRec);
+        const srcRec = inventory[moveCtx.sourceSlotKey];
+        const samePart = srcRec && cleanStr(srcRec.partNo).toLowerCase() === cleanStr(destRec.partNo).toLowerCase();
+        statusBox.className = 'rounded-2xl p-3.5 text-xs border bg-rose-50 border-rose-300 text-rose-800 space-y-1';
+        statusBox.innerHTML = `
+          <div class="font-extrabold">⛔ ปลายทางมีสินค้าอยู่แล้ว (Part ${escapeHtml(destRec.partNo)} • ${destQty.toLocaleString()} ชิ้น${samePart ? ' — Part เดียวกัน' : ''})</div>
+          <div>ระบบไม่อนุญาตให้รวมก้อนอัตโนมัติ (แม้จะเป็น Part No. เดียวกันก็ตาม) กรุณาเลือกช่องว่าง ใช้การสลับช่อง (Swap) หรือนำไปวางในโซนจุดพักงาน</div>
+        `;
+        const canSwap = moveCtx.mode === 'slot' && !moveCtx.sourceSlotKey.startsWith('STAGING|STG|');
+        swapWrap.classList.toggle('hidden', !canSwap);
+        btnConfirm.disabled = !(canSwap && swapCheck.checked);
+      }
+    }
+
+    ['moveRow', 'moveBay', 'movePos'].forEach(id => document.getElementById(id).addEventListener('change', evaluateMoveDestination));
+    document.getElementById('moveLevel').addEventListener('change', updateMovePosOptions);
+    document.getElementById('moveSwapCheck').addEventListener('change', evaluateMoveDestination);
+    document.getElementById('btnCloseMove').onclick = () => document.getElementById('moveModal').classList.add('hidden');
+    document.getElementById('btnCancelMove').onclick = () => document.getElementById('moveModal').classList.add('hidden');
+
+    document.getElementById('btnMoveToStaging').onclick = () => {
+      if (!moveCtx) return;
+      const srcKey = moveCtx.sourceSlotKey;
+      const srcRec = inventory[srcKey];
+      if (!srcRec) return;
+
+      showConfirm(
+        'ยืนยันนำไปวางในโซนจุดพักงาน?',
+        `ต้องการย้ายสินค้า Part ${srcRec.partNo} จาก ${getSlotHumanName(srcKey)} ไปวางพักไว้ใน 📦 โซนจุดพักงาน (STAGING ZONE) ใช่หรือไม่?`,
+        async () => {
+          const stgKey = getNextStagingKey();
+          const nowIso = new Date().toISOString();
+
+          if (moveCtx.mode === 'slot') {
+            inventory[stgKey] = { ...srcRec, updatedAt: nowIso };
+            delete inventory[srcKey];
+          } else {
+            const idx = srcRec.batches.findIndex(b => b.batchId === moveCtx.batchId);
+            if (idx !== -1) {
+              const [moved] = srcRec.batches.splice(idx, 1);
+              moved.updatedAt = nowIso;
+              inventory[stgKey] = { partNo: srcRec.partNo, batches: [moved], totalQty: moved.qty, updatedAt: nowIso };
+              if (srcRec.batches.length === 0) delete inventory[srcKey];
+              else {
+                srcRec.totalQty = getSlotTotalQty(srcRec);
+                srcRec.updatedAt = nowIso;
+              }
+            }
+          }
+
+          saveLocalCache();
+          document.getElementById('moveModal').classList.add('hidden');
+          closeSlotModal();
+          refreshOpenViews();
+          await syncBatchSlots([srcKey, stgKey], 'นำสินค้าไปวางในโซนจุดพักงานเรียบร้อยแล้ว');
+        }
+      );
+    };
+
+    document.getElementById('btnConfirmMove').onclick = async () => {
+      if (!moveCtx) return;
+      const row = document.getElementById('moveRow').value;
+      const bay = document.getElementById('moveBay').value;
+      const lvl = document.getElementById('moveLevel').value;
+      const pos = document.getElementById('movePos').value;
+      const destRackId = `${row}${bay}`;
+      const destKey = makeSlotKey(destRackId, lvl, pos);
+      const srcKey = moveCtx.sourceSlotKey;
+      const srcRec = inventory[srcKey];
+      if (!srcRec) return;
+
+      const destRec = inventory[destKey];
+      const isSwap = document.getElementById('moveSwapCheck').checked && destRec && moveCtx.mode === 'slot';
+      const nowIso = new Date().toISOString();
+
+      if (isSwap) {
+        inventory[destKey] = { ...srcRec, updatedAt: nowIso };
+        inventory[srcKey] = { ...destRec, updatedAt: nowIso };
+      } else if (!destRec) {
+        if (moveCtx.mode === 'slot') {
+          inventory[destKey] = { ...srcRec, updatedAt: nowIso };
+          delete inventory[srcKey];
+        } else {
+          const idx = srcRec.batches.findIndex(b => b.batchId === moveCtx.batchId);
+          if (idx !== -1) {
+            const [moved] = srcRec.batches.splice(idx, 1);
+            moved.updatedAt = nowIso;
+            inventory[destKey] = { partNo: srcRec.partNo, batches: [moved], totalQty: moved.qty, updatedAt: nowIso };
+            if (srcRec.batches.length === 0) delete inventory[srcKey];
+            else {
+              srcRec.totalQty = getSlotTotalQty(srcRec);
+              srcRec.updatedAt = nowIso;
+            }
+          }
+        }
+      } else {
+        return;
+      }
+
+      saveLocalCache();
+      document.getElementById('moveModal').classList.add('hidden');
+      closeSlotModal();
+      closeRackModal();
+      document.getElementById('stagingModal').classList.add('hidden');
+
+      const targetRack = rackMap[destRackId];
+      if (targetRack) {
+        focusCameraOnWorld(targetRack.wx + targetRack.w / 2, targetRack.wy + targetRack.d / 2, 1.2);
+        flashRackId = destRackId;
+        flashUntil = Date.now() + 2600;
+      }
+
+      await syncBatchSlots(
+        [srcKey, destKey],
+        isSwap
+          ? `สลับตำแหน่งกับ ${getSlotHumanName(destKey)} เรียบร้อยแล้ว`
+          : `ย้ายสินค้าไปที่ ${getSlotHumanName(destKey)} เรียบร้อยแล้ว`
+      );
+    };
+
+    /*************************************************************************
+     * 13. STAGING ZONE MODAL
+     *************************************************************************/
+    function openStagingModal() {
+      renderStagingModal();
+      document.getElementById('stagingModal').classList.remove('hidden');
+    }
+
+    function renderStagingModal() {
+      const entries = getStagingEntries();
+      document.getElementById('stagingModalSub').textContent = `มีสินค้าพักอยู่ทั้งหมด ${entries.length} รายการ`;
+      const list = document.getElementById('stagingList');
+
+      if (entries.length === 0) {
+        list.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm font-semibold">ไม่มีสินค้าในโซนจุดพักงาน</div>`;
+        return;
+      }
+
+      list.innerHTML = entries.map(([slotKey, rec]) => {
+        const total = getSlotTotalQty(rec);
+        const ids = rec.batches.map(b => b.itemId || '-').join(', ');
+        return `
+          <div class="bg-white border border-purple-200 rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="bg-purple-100 text-purple-800 text-[10px] font-extrabold px-2 py-0.5 rounded-lg">${parseSlotKey(slotKey).pos}</span>
+                <span class="text-sm font-extrabold text-slate-900">Part No. ${escapeHtml(rec.partNo)}</span>
+                <span class="text-xs font-extrabold text-emerald-700">${total.toLocaleString()} ชิ้น</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1 truncate">ID: ${escapeHtml(ids)} (${rec.batches.length} ก้อน)</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 shrink-0">
+              <button type="button" data-stg-act="move" data-key="${slotKey}" class="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-3 py-1.5 text-xs font-extrabold">⇄ ย้ายขึ้น Rack</button>
+              <button type="button" data-stg-act="manage" data-key="${slotKey}" class="bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold">จัดการ / เบิก</button>
+              <button type="button" data-stg-act="delete" data-key="${slotKey}" class="bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl px-3 py-1.5 text-xs font-bold">ลบ</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      list.querySelectorAll('[data-stg-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.stgAct;
+          const sk = btn.dataset.key;
+          if (act === 'move') openMoveModal({ mode: 'slot', sourceSlotKey: sk });
+          else if (act === 'manage') openSlotModal(sk);
+          else if (act === 'delete') {
+            showConfirm('ยืนยันลบออกจากจุดพักงาน?', 'ต้องการลบรายการนี้ออกจากโซนจุดพักงานใช่หรือไม่?', async () => {
+              delete inventory[sk];
+              saveLocalCache();
+              renderStagingModal();
+              await syncUpsertOrDeleteSlot(sk, 'ลบรายการออกจากจุดพักงานแล้ว');
+            });
+          }
+        });
+      });
+    }
+
+    document.getElementById('btnOpenStaging').onclick = openStagingModal;
+    document.getElementById('btnCloseStaging').onclick = () => document.getElementById('stagingModal').classList.add('hidden');
+    document.getElementById('btnAddStagingItem').onclick = () => openBatchForm({ mode: 'add', isStaging: true });
+
+    /*************************************************************************
+     * 14. SEARCH & BARCODE/QR CAMERA SCANNER
+     *************************************************************************/
+    const searchInput = document.getElementById('searchInput');
+    const searchDropdown = document.getElementById('searchDropdown');
+    const btnClearSearch = document.getElementById('btnClearSearch');
+
+    function runSearch(query) {
+      const q = cleanStr(query).toLowerCase();
+      highlightedRacks.clear();
+      highlightStaging = false;
+
+      if (!q) {
+        searchDropdown.classList.add('hidden');
+        btnClearSearch.classList.add('hidden');
+        return;
+      }
+      btnClearSearch.classList.remove('hidden');
+
+      const results = [];
+      racks.forEach(r => {
+        if (r.id.toLowerCase() === q || r.id.toLowerCase().includes(q)) {
+          highlightedRacks.add(r.id);
+          if (results.length < 4) {
+            const st = countRackStats(r.id);
+            results.push({ type: 'rack', rackId: r.id, title: `Rack ${r.id}`, sub: `ใช้งาน ${st.occupied}/20 ช่อง • ${st.totalQty.toLocaleString()} ชิ้น` });
+          }
+        }
+      });
+
+      for (const [slotKey, rec] of Object.entries(inventory)) {
+        if (!rec || !Array.isArray(rec.batches)) continue;
+        const partMatch = cleanStr(rec.partNo).toLowerCase().includes(q);
+        const batchMatch = rec.batches.find(b =>
+          cleanStr(b.itemId).toLowerCase().includes(q) ||
+          cleanStr(b.lot).toLowerCase().includes(q) ||
+          cleanStr(b.dieMark).toLowerCase().includes(q)
+        );
+        if (partMatch || batchMatch) {
+          const { rackId } = parseSlotKey(slotKey);
+          if (rackId === 'STAGING') highlightStaging = true;
+          else highlightedRacks.add(rackId);
+
+          results.push({
+            type: rackId === 'STAGING' ? 'staging' : 'slot',
+            rackId,
+            slotKey,
+            title: `Part ${rec.partNo} (${getSlotTotalQty(rec).toLocaleString()} ชิ้น)`,
+            sub: `${getSlotHumanName(slotKey)}${batchMatch ? ` • ID: ${batchMatch.itemId} / Lot: ${batchMatch.lot || '-'} / Die: ${batchMatch.dieMark || '-'}` : ''}`
+          });
+        }
+      }
+
+      if (results.length === 0) {
+        searchDropdown.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">ไม่พบข้อมูลที่ตรงกับ "${escapeHtml(query)}"</div>`;
+      } else {
+        searchDropdown.innerHTML = results.slice(0, 25).map((r, i) => `
+          <button type="button" data-res-idx="${i}" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 border-b border-slate-100 last:border-0 transition">
+            <div class="text-xs font-extrabold text-slate-900">${escapeHtml(r.title)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(r.sub)}</div>
+          </button>`).join('');
+
+        searchDropdown.querySelectorAll('[data-res-idx]').forEach(btn => {
+          btn.onclick = () => {
+            const item = results[Number(btn.dataset.resIdx)];
+            searchDropdown.classList.add('hidden');
+            if (item.type === 'staging') {
+              focusCameraOnWorld(ZONE_STAGING.x + ZONE_STAGING.w / 2, ZONE_STAGING.y + ZONE_STAGING.d / 2, 1.1);
+              openStagingModal();
+            } else {
+              const rk = rackMap[item.rackId];
+              if (rk) {
+                focusCameraOnWorld(rk.wx + rk.w / 2, rk.wy + rk.d / 2, 1.25);
+                flashRackId = rk.id;
+                flashUntil = Date.now() + 2600;
+              }
+              if (item.type === 'slot') openSlotModal(item.slotKey);
+              else openRackModal(item.rackId);
+            }
+          };
+        });
+      }
+      searchDropdown.classList.remove('hidden');
+    }
+
+    searchInput.addEventListener('input', (e) => runSearch(e.target.value));
+    btnClearSearch.onclick = () => { searchInput.value = ''; runSearch(''); };
+    document.addEventListener('click', (e) => {
+      if (!searchDropdown.contains(e.target) && e.target !== searchInput) {
+        searchDropdown.classList.add('hidden');
+      }
+    });
+
+    // Camera Scanner (non-blocking html5-qrcode with graceful error handling)
+    let html5Qr = null;
+    function openScanner(onSuccess) {
+      document.getElementById('scannerModal').classList.remove('hidden');
+      const msg = document.getElementById('scannerMsg');
+      if (typeof Html5Qrcode === 'undefined') {
+        msg.textContent = 'กำลังโหลดหรือโหลดไลบรารีกล้องไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือพิมพ์ไอดีด้วยตนเอง';
+        return;
+      }
+      msg.textContent = 'เล็งกล้องไปที่บาร์โค้ดหรือ QR Code ของไอดีสินค้า';
+      try {
+        html5Qr = new Html5Qrcode('qrReader');
+        html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 230, height: 140 } },
+          (decodedText) => {
+            closeScanner();
+            onSuccess(cleanStr(decodedText));
+          },
+          () => {}
+        ).catch(() => {
+          msg.textContent = 'ไม่สามารถเปิดกล้องได้ (กรุณาอนุญาตสิทธิ์กล้องและเปิดเว็บผ่าน HTTPS)';
+        });
+      } catch (_) {
+        msg.textContent = 'เบราว์เซอร์หรืออุปกรณ์นี้ไม่รองรับการเปิดกล้องในโหมดปัจจุบัน';
+      }
+    }
+
+    function closeScanner() {
+      document.getElementById('scannerModal').classList.add('hidden');
+      if (html5Qr) {
+        html5Qr.stop().catch(() => {}).finally(() => {
+          try { html5Qr.clear(); } catch (_) {}
+          html5Qr = null;
+        });
+      }
+    }
+
+    document.getElementById('btnCloseScanner').onclick = closeScanner;
+    document.getElementById('btnScanSearch').onclick = () => {
+      openScanner((code) => {
+        searchInput.value = code;
+        runSearch(code);
+        showToast(`ค้นหาไอดี: ${code}`, 'success');
+      });
+    };
+
+    /*************************************************************************
+     * 15. TOP BAR BUTTONS, CLOUD MODAL, CONFIRMATION & TOAST
+     *************************************************************************/
+    document.getElementById('btnQuickSync').onclick = () => pullFromCloud({ silent: false, force: true });
+
+    document.getElementById('btnCloudModal').onclick = () => {
+      document.getElementById('cloudUrlInput').value = cloudConfig.url || DEFAULT_CLOUD_URL;
+      document.getElementById('cloudEnabledToggle').checked = !!cloudConfig.enabled;
+      document.getElementById('cloudPingLine').classList.add('hidden');
+      updateSyncUI();
+      document.getElementById('cloudModal').classList.remove('hidden');
+    };
+    document.getElementById('btnCloseCloud').onclick = () => document.getElementById('cloudModal').classList.add('hidden');
+
+    document.getElementById('btnResetDefaultUrl').onclick = () => {
+      document.getElementById('cloudUrlInput').value = DEFAULT_CLOUD_URL;
+      document.getElementById('cloudEnabledToggle').checked = true;
+      showToast('คืนค่าลิงก์เริ่มต้นแล้ว กด "บันทึกการตั้งค่า" เพื่อใช้งานทันที', 'info');
+    };
+
+    document.getElementById('btnSaveCloudCfg').onclick = async () => {
+      const nextUrl = cleanStr(document.getElementById('cloudUrlInput').value) || DEFAULT_CLOUD_URL;
+      const nextEnabled = document.getElementById('cloudEnabledToggle').checked;
+      cloudConfig = { url: nextUrl, enabled: nextEnabled };
+      saveCloudConfig();
+      updateSyncUI();
+      if (cloudConfig.enabled) {
+        await pullFromCloud({ silent: false, force: true });
+      } else {
+        showToast('บันทึกการตั้งค่าแล้ว (โหมด Offline)', 'info');
+      }
+    };
+
+    document.getElementById('btnPingCloud').onclick = pingCloud;
+    document.getElementById('btnCloudPull').onclick = () => pullFromCloud({ silent: false, force: true });
+
+    document.getElementById('btnCloudPush').onclick = () => {
+      showConfirm(
+        'ยืนยันส่งข้อมูลทั้งคลังขึ้น Cloud?',
+        'ข้อมูลสต็อกทั้งหมดในเครื่องนี้จะถูกส่งไปเขียนทับใน Google Sheets (แท็บ EFT_STOCK) ต้องการดำเนินการต่อหรือไม่?',
+        async () => {
+          await postToCloud({ action: 'syncAll', inventory }, { successToast: 'ส่งข้อมูลทั้งคลังขึ้น Google Sheets สำเร็จ' });
+        }
+      );
+    };
+
+    document.getElementById('btnCloudClearAll').onclick = () => {
+      showConfirm(
+        '⚠️ ยืนยันล้างสต็อกทั้งหมด?',
+        cloudConfig.enabled
+          ? 'คุณอยู่ในโหมด Online การล้างสต็อกจะลบข้อมูลสินค้าทุกช่องใน Google Sheets (มีผลกับทุกเครื่อง) ต้องการล้างทั้งหมดใช่หรือไม่?'
+          : 'ต้องการล้างข้อมูลสต็อกทั้งหมดในเครื่องนี้ใช่หรือไม่?',
+        async () => {
+          inventory = {};
+          saveLocalCache();
+          refreshOpenViews();
+          if (cloudConfig.enabled) {
+            await postToCloud({ action: 'syncAll', inventory: {} }, { successToast: 'ล้างข้อมูลสต็อกทั้งหมดบน Cloud เรียบร้อยแล้ว' });
+          } else {
+            showToast('ล้างข้อมูลสต็อกในเครื่องเรียบร้อยแล้ว', 'success');
+          }
+        }
+      );
+    };
+
+    document.getElementById('btnLoadSample').onclick = () => {
+      const warnMsg = cloudConfig.enabled
+        ? '⚠️ ขณะนี้เชื่อมต่อ Cloud (Online) อยู่!\nหากโหลดข้อมูลตัวอย่าง ระบบจะเขียนทับข้อมูลใน Google Sheets ด้วยข้อมูลตัวอย่าง\n\nยืนยันต้องการโหลดข้อมูลตัวอย่างใช่หรือไม่?'
+        : 'ต้องการโหลดข้อมูลตัวอย่าง (Rack A1 Part 051 สองก้อน 140 ชิ้น + 4 เลท + ชั้นพื้นหน้า/หลัง + จุดพักงาน) ลงในเครื่องนี้ใช่หรือไม่?';
+      showConfirm('ยืนยันโหลดข้อมูลตัวอย่าง?', warnMsg, async () => {
+        inventory = buildSampleInventory();
+        saveLocalCache();
+        refreshOpenViews();
+        if (cloudConfig.enabled) {
+          await postToCloud({ action: 'syncAll', inventory }, { successToast: 'โหลดข้อมูลตัวอย่างและบันทึกขึ้น Cloud เรียบร้อยแล้ว' });
+        } else {
+          showToast('โหลดข้อมูลตัวอย่างเรียบร้อยแล้ว', 'success');
+        }
+      });
+    };
+
+    // Custom Confirmation Dialog (No native alert() or confirm())
+    let confirmCallback = null;
+    function showConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    document.getElementById('btnConfirmCancel').onclick = () => {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    };
+    document.getElementById('btnConfirmOk').onclick = () => {
+      document.getElementById('confirmModal').classList.add('hidden');
+      if (confirmCallback) {
+        const fn = confirmCallback;
+        confirmCallback = null;
+        fn();
+      }
+    };
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styleMap = {
+        success: 'bg-emerald-600 text-white border border-emerald-400/50',
+        error: 'bg-rose-600 text-white border border-rose-400/50',
+        info: 'bg-slate-800 text-slate-100 border border-slate-600'
+      };
+      el.className = `${styleMap[type] || styleMap.info} px-4 py-2.5 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold text-center animate-pop`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function escapeHtml(str) {
+      return cleanStr(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    /*************************************************************************
+     * 16. INITIALIZATION (IMMEDIATE LIVE CLOUD PULL, NEVER AUTO-SAMPLE)
+     *************************************************************************/
+    window.addEventListener('resize', resizeCanvas);
+    if (typeof ResizeObserver !== 'undefined') {
+      const hdr = document.getElementById('topHeader');
+      if (hdr) new ResizeObserver(resizeCanvas).observe(hdr);
+    }
+
+    window.addEventListener('load', async () => {
+      loadCloudConfig();
+      loadLocalCache(); // Brief cached preview while fetching live Cloud data
+      updateSyncUI();
+      resizeCanvas();
+      resetCamera();
+      requestAnimationFrame(renderFrame);
+
+      if (cloudConfig.enabled && cleanStr(cloudConfig.url)) {
+        await pullFromCloud({ silent: true, force: true });
+      }
+    });
+  </script>
+</body>
+</html>
