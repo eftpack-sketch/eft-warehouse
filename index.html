@@ -153,6 +153,16 @@
     </div>
   </header>
 
+  <!-- ==================== OUTDATED BACKEND WARNING BANNER ==================== -->
+  <div id="backendWarnBanner" class="hidden fixed top-16 sm:top-14 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-2xl bg-rose-600/95 backdrop-blur-md border border-rose-300 text-white rounded-2xl px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3 text-xs">
+    <div id="backendWarnText" class="font-bold leading-snug">
+      ⚠️ Google Apps Script หลังบ้านยังเป็นเวอร์ชันเก่า ทำให้ระบบไม่สามารถบันทึก "เลขไอดี / ลูกค้า / Remark / ก้อนรวม" ได้ — กรุณาอัปเดต Code.gs และ Deploy เป็น "เวอร์ชันใหม่ (New version)"
+    </div>
+    <button id="btnOpenCloudFromWarn" type="button" class="bg-white text-rose-700 hover:bg-rose-50 rounded-xl px-3 py-1.5 font-extrabold shrink-0">
+      ตรวจสอบ Cloud
+    </button>
+  </div>
+
   <!-- ==================== 3.0D THREE.JS WEBGL CANVAS STAGE ==================== -->
   <main id="canvasContainer" class="fixed inset-0">
     <canvas id="warehouseCanvas"></canvas>
@@ -242,10 +252,16 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <input id="inboundFilterInput" type="text" placeholder="กรองรายการในรอรับเข้า (ไอดี, Part, ลูกค้า)..."
             class="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-indigo-500" />
-          <button id="btnAddInboundItem" type="button"
-            class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-extrabold shadow shrink-0 transition">
-            + บรรจุชิ้นงานรอรับเข้า
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnMergeInbound" type="button"
+              class="hidden bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-3 py-2 text-xs font-extrabold shadow transition">
+              🔗 กรุ๊ปรวมก้อน
+            </button>
+            <button id="btnAddInboundItem" type="button"
+              class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-4 py-2 text-xs font-extrabold shadow transition">
+              + บรรจุชิ้นงานรอรับเข้า
+            </button>
+          </div>
         </div>
         <div id="inboundList" class="space-y-2.5"></div>
       </div>
@@ -266,10 +282,16 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <input id="holdFilterInput" type="text" placeholder="กรองรายการใน HOLD (ไอดี, Part, ลูกค้า, Remark)..."
             class="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-rose-500" />
-          <button id="btnAddHoldItem" type="button"
-            class="bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-3.5 py-2 text-xs font-extrabold shadow shrink-0 transition">
-            + เพิ่มงานเข้า HOLD
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnMergeHold" type="button"
+              class="hidden bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-3 py-2 text-xs font-extrabold shadow transition">
+              🔗 กรุ๊ปรวมก้อน
+            </button>
+            <button id="btnAddHoldItem" type="button"
+              class="bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-3.5 py-2 text-xs font-extrabold shadow transition">
+              + เพิ่มงานเข้า HOLD
+            </button>
+          </div>
         </div>
         <div id="holdList" class="space-y-2.5"></div>
       </div>
@@ -406,7 +428,7 @@
 
   <!-- ==================== MODAL 6: PARTIAL PICK / SELL OUT (แบ่งเบิกขายบางส่วน) ==================== -->
   <div id="partialPickModal" class="hidden fixed inset-0 z-[55] modal-backdrop flex items-center justify-center p-3">
-    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-pop">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-pop">
       <div class="bg-emerald-600 text-white px-5 py-3.5 flex items-center justify-between">
         <div class="min-w-0">
           <h3 class="text-base font-extrabold truncate">✂️ แบ่งเอาออก / เบิกขายบางส่วน</h3>
@@ -416,13 +438,20 @@
       </div>
       <div class="p-5 space-y-3.5">
         <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-900">
-          ยอดที่เอาออกจะถูกตัดจำหน่ายออกไป ส่วนยอดคงเหลือจะยังอยู่ที่เดิมด้วย <b>เลขไอดีเดิม</b>
+          ยอดที่เอาออกจะถูกตัดจำหน่ายออกไป ส่วนยอดคงเหลือจะยังเก็บไว้ด้วย <b>เลขไอดีเดิม</b> สอบกลับยอดรายไอดีได้ครบถ้วน
         </div>
+
+        <!-- Group Pick Target Selector (visible only when picking from a Grouped Bundle) -->
+        <div id="partialPickGroupBox" class="hidden space-y-2">
+          <label class="block text-xs font-bold text-slate-700">เลือกวิธีตัดยอดจากก้อนรวม:</label>
+          <select id="partialPickMemberSelect" class="w-full bg-purple-50 border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold text-purple-950 focus:outline-none focus:border-purple-500"></select>
+        </div>
+
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">จำนวนที่ต้องการเอาออก (ชิ้น)</label>
           <input id="partialPickQtyInput" type="number" min="1" step="1"
             class="w-full bg-slate-50 border border-slate-300 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-base font-extrabold focus:outline-none" />
-          <p id="partialPickHint" class="text-[11px] text-slate-500 mt-1"></p>
+          <div id="partialPickHint" class="text-[11px] text-slate-500 mt-1.5 leading-relaxed"></div>
         </div>
         <div class="flex justify-end gap-2 pt-1">
           <button id="btnCancelPartialPick" type="button" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
@@ -452,6 +481,42 @@
         <div class="flex justify-end gap-2 pt-1">
           <button id="btnCancelZoneTransfer" type="button" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
           <button id="btnConfirmZoneTransfer" type="button" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold shadow">ยืนยันย้ายพื้นที่</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 7B: GROUP SAME PART NO. (TRACEABLE BUNDLE) ==================== -->
+  <div id="mergeGroupModal" class="hidden fixed inset-0 z-[56] modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-purple-900 text-white px-5 py-3.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold truncate">🔗 กรุ๊ปรวมก้อน (Part No. เดียวกัน)</h3>
+          <p id="mergeGroupSub" class="text-xs text-purple-200 truncate">ผูกหลายไอดีเข้าเป็น 1 ก้อน โดยคงเลขไอดีและยอดแยกของแต่ละตัวไว้ครบถ้วน</p>
+        </div>
+        <button id="btnCloseMergeGroup" type="button" class="w-8 h-8 rounded-xl bg-purple-800 hover:bg-purple-700 font-bold shrink-0">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-3.5 bg-slate-50">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">1. เลือก Part No. ที่มีหลายไอดี</label>
+          <select id="mergePartSelect" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-extrabold text-slate-900"></select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-bold text-slate-600">2. ติ๊กเลือกไอดีที่ต้องการรวมเป็นก้อนเดียวกัน (อย่างน้อย 2 รายการ)</label>
+            <span id="mergeSelectedSummary" class="text-xs font-extrabold text-purple-700">เลือก 0 ไอดี • รวม 0 ชิ้น</span>
+          </div>
+          <div id="mergeChecklist" class="space-y-1.5 max-h-52 overflow-y-auto custom-scroll pr-0.5"></div>
+        </div>
+
+        <div id="mergePreviewBox" class="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 space-y-1.5 text-xs text-purple-950"></div>
+
+        <div id="mergeGroupError" class="hidden bg-rose-50 border border-rose-300 text-rose-700 rounded-xl px-3 py-2 text-xs font-semibold"></div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btnCancelMergeGroup" type="button" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold">ยกเลิก</button>
+          <button id="btnConfirmMergeGroup" type="button" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white text-sm font-extrabold shadow">🔗 ยืนยันกรุ๊ปรวมเป็น 1 ก้อน</button>
         </div>
       </div>
     </div>
@@ -620,6 +685,8 @@
      * 1. EMBEDDED CLOUD CONFIG & SIMPLIFIED LEVEL-BASED SCHEMA (V6 - OPTION A)
      *************************************************************************/
     const DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbxJQjslMGJP4ZuDEV3y93SxulHXrpnR42j3AXqg1u3OIE7W6E01i27gmlD4E4pRXRE/exec";
+    const MIN_BACKEND_MAJOR = 6;
+    const MIN_BACKEND_MINOR = 4;
     const CLOUD_CFG_KEY = "EFT_WH_CLOUD_CFG_V6";
     const LOCAL_INV_KEY = "EFT_WH_INV_CACHE_V6";
     const AUTH_STORAGE_KEY = "EFT_WH_AUTH_V6";
@@ -675,9 +742,10 @@
 
     // Modal States
     let itemFormState = { mode: 'add', slotKey: SLOT_INBOUND, batchId: null };
-    let moveRackState = { sourceSlotKey: null, batchId: null, destLevel: 'L1' };
-    let partialPickState = { slotKey: null, batchId: null, maxQty: 0 };
-    let zoneTransferState = { sourceSlotKey: null, batchId: null, targetSlotKey: SLOT_HOLD };
+    let moveRackState = { sourceSlotKey: null, batchId: null, groupId: null, destLevel: 'L1' };
+    let partialPickState = { slotKey: null, batchId: null, groupId: null, maxQty: 0 };
+    let zoneTransferState = { sourceSlotKey: null, batchId: null, groupId: null, targetSlotKey: SLOT_HOLD };
+    let mergeGroupState = { slotKey: null, partNo: '', selectedBatchIds: new Set() };
     let confirmCallback = null;
     let html5QrScanner = null;
     let scannerTarget = null;
@@ -864,8 +932,8 @@
       rawBatches.forEach((b, idx) => {
         if (!b || typeof b !== 'object') return;
         const qty = Math.max(0, Math.floor(Number(b.qty) || 0));
-        const itemId = cleanStr(b.itemId);
-        const partNo = cleanStr(b.partNo || slotData.partNo);
+        const itemId = cleanStr(b.itemId || b.item_id || b.barcode);
+        const partNo = cleanStr(b.partNo || b.part_no || slotData.partNo);
         if (qty <= 0) return;
         const batchId = cleanStr(b.batchId || b.id) || uid() + '_' + idx;
         const updatedAt = cleanStr(b.updatedAt || b.createdAt) || new Date().toISOString();
@@ -881,11 +949,21 @@
           dieMark: cleanStr(b.dieMark),
           qty,
           remark: cleanStr(b.remark),
+          groupId: cleanStr(b.groupId),
           updatedAt
         });
       });
 
       if (batches.length === 0) return null;
+      // หากก้อนรวมใดเหลือสมาชิกในช่องนี้เพียง 1 รายการ ให้ปลด groupId อัตโนมัติกลับเป็นรายการเดี่ยว
+      const gCounts = {};
+      batches.forEach(b => {
+        if (b.groupId) gCounts[b.groupId] = (gCounts[b.groupId] || 0) + 1;
+      });
+      batches.forEach(b => {
+        if (b.groupId && gCounts[b.groupId] < 2) b.groupId = '';
+      });
+
       batches.sort((a, b) => (a.updatedAt || '').localeCompare(b.updatedAt || ''));
       return {
         partNo: batches[0].partNo || '',
@@ -955,13 +1033,14 @@
         grouped[sk].batches.push({
           id: cleanStr(r.batchId || r.id) || ('r_' + idx + '_' + sk),
           batchId: cleanStr(r.batchId || r.id) || ('r_' + idx + '_' + sk),
-          itemId: cleanStr(r.itemId),
-          partNo: cleanStr(r.partNo),
+          itemId: cleanStr(r.itemId || r.item_id || r.barcode),
+          partNo: cleanStr(r.partNo || r.part_no),
           customer: cleanStr(r.customer),
           lot: cleanStr(r.lot),
-          dieMark: cleanStr(r.dieMark),
+          dieMark: cleanStr(r.dieMark || r.die_mark),
           qty: Number(r.qty) || 0,
           remark: cleanStr(r.remark),
+          groupId: cleanStr(r.groupId || r.group_id),
           updatedAt: cleanStr(r.updatedAt) || new Date().toISOString()
         });
       });
@@ -973,28 +1052,120 @@
       return (slot && Array.isArray(slot.batches)) ? slot.batches : [];
     }
 
+    function getSlotDisplayEntries(slotKey) {
+      const items = getItemsInSlot(slotKey);
+      const entries = [];
+      const groupMap = new Map();
+
+      items.forEach(item => {
+        const gid = cleanStr(item.groupId);
+        if (!gid) {
+          entries.push({ kind: 'single', item, updatedAt: item.updatedAt || '' });
+          return;
+        }
+        if (!groupMap.has(gid)) {
+          const entry = {
+            kind: 'group',
+            groupId: gid,
+            partNo: item.partNo,
+            items: [],
+            totalQty: 0,
+            updatedAt: item.updatedAt || ''
+          };
+          groupMap.set(gid, entry);
+          entries.push(entry);
+        }
+        const g = groupMap.get(gid);
+        g.items.push(item);
+        g.totalQty += item.qty;
+        if (item.updatedAt && (!g.updatedAt || item.updatedAt < g.updatedAt)) {
+          g.updatedAt = item.updatedAt;
+        }
+      });
+
+      // Fallback safety: any group with < 2 members displays as single
+      return entries.map(e => (e.kind === 'group' && e.items.length < 2)
+        ? { kind: 'single', item: e.items[0], updatedAt: e.items[0].updatedAt || '' }
+        : e
+      );
+    }
+
+    function getGroupMembersInSlot(slotKey, groupId) {
+      const gid = cleanStr(groupId);
+      if (!gid) return [];
+      return getItemsInSlot(slotKey)
+        .filter(b => cleanStr(b.groupId) === gid)
+        .sort((a, b) => (a.updatedAt || '').localeCompare(b.updatedAt || ''));
+    }
+
     function getRackStats(rackId) {
       const l3 = getItemsInSlot(makeRackLevelKey(rackId, 'L3'));
       const l2 = getItemsInSlot(makeRackLevelKey(rackId, 'L2'));
       const l1 = getItemsInSlot(makeRackLevelKey(rackId, 'L1'));
+      const l3Bundles = getSlotDisplayEntries(makeRackLevelKey(rackId, 'L3')).length;
+      const l2Bundles = getSlotDisplayEntries(makeRackLevelKey(rackId, 'L2')).length;
+      const l1Bundles = getSlotDisplayEntries(makeRackLevelKey(rackId, 'L1')).length;
       const totalItems = l3.length + l2.length + l1.length;
+      const totalBundles = l3Bundles + l2Bundles + l1Bundles;
       const totalQty = [...l3, ...l2, ...l1].reduce((s, b) => s + b.qty, 0);
-      return { l3Count: l3.length, l2Count: l2.length, l1Count: l1.length, totalItems, totalQty };
+      return {
+        l3Count: l3.length, l2Count: l2.length, l1Count: l1.length,
+        l3Bundles, l2Bundles, l1Bundles,
+        totalItems, totalBundles, totalQty
+      };
     }
 
-    function findDuplicateItemId(itemId, ignoreBatchId = null) {
+    function splitItemIdTokens(rawItemId) {
+      return cleanStr(rawItemId)
+        .split(/[,\n;/]+/)
+        .map(t => cleanStr(t).toLowerCase())
+        .filter(Boolean);
+    }
+
+    function findDuplicateItemId(itemId, ignoreBatchIds = null) {
       const needle = cleanStr(itemId).toLowerCase();
+      const needleTokens = splitItemIdTokens(itemId);
       if (!needle) return null;
+      const ignoreSet = new Set(
+        Array.isArray(ignoreBatchIds)
+          ? ignoreBatchIds.filter(Boolean)
+          : (ignoreBatchIds ? [ignoreBatchIds] : [])
+      );
       for (const sk of Object.keys(inventory)) {
         const batches = getItemsInSlot(sk);
         for (const b of batches) {
-          if (ignoreBatchId && (b.batchId === ignoreBatchId || b.id === ignoreBatchId)) continue;
-          if (cleanStr(b.itemId).toLowerCase() === needle) {
+          if (ignoreSet.has(b.batchId) || ignoreSet.has(b.id)) continue;
+          const bExact = cleanStr(b.itemId).toLowerCase();
+          if (!bExact) continue;
+          if (bExact === needle) return { slotKey: sk, item: b };
+          const bTokens = splitItemIdTokens(b.itemId);
+          if (needleTokens.some(tok => bTokens.includes(tok))) {
             return { slotKey: sk, item: b };
           }
         }
       }
       return null;
+    }
+
+    function getMergeablePartsInSlot(slotKey) {
+      const items = getItemsInSlot(slotKey);
+      const map = new Map();
+      items.forEach(b => {
+        const partKey = cleanStr(b.partNo).toLowerCase();
+        if (!partKey) return;
+        if (!map.has(partKey)) map.set(partKey, { partNo: cleanStr(b.partNo), items: [], unitKeys: new Set() });
+        const g = map.get(partKey);
+        g.items.push(b);
+        // นับหน่วยแยก (ถ้ายังไม่ได้กรุ๊ปนับเป็น 1 หน่วย ถ้ากรุ๊ปแล้วใช้ groupId เดียวกันเป็น 1 หน่วย)
+        g.unitKeys.add(cleanStr(b.groupId) ? `G:${cleanStr(b.groupId)}` : `S:${b.batchId}`);
+      });
+      const list = [];
+      map.forEach(group => {
+        // แสดงปุ่มกรุ๊ปเมื่อมีอย่างน้อย 2 ก้อน/ไอดีที่ยังไม่ได้รวมเป็นก้อนเดียวกัน
+        if (group.items.length >= 2 && group.unitKeys.size >= 2) list.push(group);
+      });
+      list.sort((a, b) => a.partNo.localeCompare(b.partNo));
+      return list;
     }
 
     /*************************************************************************
@@ -1039,6 +1210,28 @@
       try {
         localStorage.setItem(LOCAL_INV_KEY, JSON.stringify(inventory));
       } catch (_) {}
+    }
+
+    function isBackendVersionSupported(verStr) {
+      const m = /^v?(\d+)(?:\.(\d+))?/i.exec(cleanStr(verStr));
+      if (!m) return false;
+      const major = Number(m[1]) || 0;
+      const minor = Number(m[2]) || 0;
+      return major > MIN_BACKEND_MAJOR || (major === MIN_BACKEND_MAJOR && minor >= MIN_BACKEND_MINOR);
+    }
+
+    function updateBackendWarningBanner() {
+      const banner = document.getElementById('backendWarnBanner');
+      const textEl = document.getElementById('backendWarnText');
+      if (!banner || !textEl) return;
+      const outdated = cloudConfig.enabled && syncState.status === 'online' && !isBackendVersionSupported(syncState.backendVersion);
+      if (outdated) {
+        const curVer = syncState.backendVersion ? `(${syncState.backendVersion})` : '(เวอร์ชันเก่ามาก / ไม่ระบุเวอร์ชัน)';
+        textEl.textContent = `⚠️ Apps Script หลังบ้านยังเป็น ${curVer} ซึ่งเก่ากว่า v6.4 — เลขไอดีจะหายกลายเป็น "-" หลังบันทึก! กรุณาวาง Code.gs ล่าสุดแล้วกด Deploy > แก้ไข > เลือก "เวอร์ชันใหม่ (New version)"`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
     }
 
     function updateSyncUI() {
@@ -1099,6 +1292,7 @@
           errLine.textContent = '';
         }
       }
+      updateBackendWarningBanner();
     }
 
     function isLoggedIn() {
@@ -1347,10 +1541,18 @@
         const actionBadgeMap = {
           ADD: 'bg-indigo-100 text-indigo-800',
           MOVE: 'bg-emerald-100 text-emerald-800',
+          MOVE_GROUP: 'bg-emerald-600 text-white',
           HOLD: 'bg-rose-100 text-rose-800',
+          HOLD_GROUP: 'bg-rose-600 text-white',
           RETURN_INBOUND: 'bg-sky-100 text-sky-800',
+          RETURN_INBOUND_GROUP: 'bg-sky-600 text-white',
           PICK_ALL: 'bg-slate-800 text-white',
+          PICK_GROUP_ALL: 'bg-slate-900 text-white',
           PICK_PARTIAL: 'bg-amber-100 text-amber-900',
+          PICK_GROUP_FIFO: 'bg-amber-200 text-amber-950',
+          GROUP: 'bg-purple-600 text-white',
+          UNGROUP: 'bg-purple-100 text-purple-900',
+          MERGE: 'bg-purple-100 text-purple-800',
           EDIT: 'bg-violet-100 text-violet-800',
           CLEAR_ALL: 'bg-rose-600 text-white',
           SYNC_ALL: 'bg-amber-500 text-slate-950'
@@ -1384,7 +1586,7 @@
       if (!data || data.ok === false || data.status === 'error') {
         throw new Error(data && (data.error || data.message) ? (data.error || data.message) : 'Invalid response from Cloud');
       }
-      if (data.version) syncState.backendVersion = String(data.version);
+      syncState.backendVersion = data.version ? String(data.version) : '';
       if (Array.isArray(data.rows)) {
         inventory = buildInventoryFromRows(data.rows);
       } else if (data.inventory && typeof data.inventory === 'object') {
@@ -1458,7 +1660,7 @@
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           let data = await res.json();
 
-          // กรณีผู้ใช้ยังไม่ได้ Deploy Code.gs V6.2 (ขึ้น Unknown action) ให้ fallback เป็น syncAll อัตโนมัติเพื่อไม่ให้ข้อมูลค้าง/เบิ้ล
+          // กรณีผู้ใช้ยังไม่ได้ Deploy Code.gs V6.4 (ขึ้น Unknown action) ให้ fallback เป็น syncAll อัตโนมัติเพื่อไม่ให้ข้อมูลค้าง/เบิ้ล
           if (data && data.ok === false && String(data.error || '').startsWith('Unknown action:')) {
             const fallbackRes = await fetch(cloudConfig.url, {
               method: 'POST',
@@ -1467,7 +1669,7 @@
             });
             if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
             data = await fallbackRes.json();
-            showToast('กรุณาอัปเดตและ Deploy โค้ด Code.gs เป็น V6.2 (เวอร์ชันใหม่)', 'warning');
+            showToast('กรุณาอัปเดตและ Deploy โค้ด Code.gs เป็น V6.4 (เวอร์ชันใหม่)', 'warning');
           }
 
           if (data && data.ok === false) {
@@ -1488,8 +1690,18 @@
           // อัปเดต state จากเซิร์ฟเวอร์เฉพาะเมื่อคิวส่งข้อมูลสุดท้ายเสร็จแล้ว ป้องกันผลลัพธ์คำสั่งก่อนหน้าย้อนทับคำสั่งถัดไป
           if (syncState.writeQueuePending <= 1) {
             applyCloudResponse(data);
+            // ตรวจสอบกรณีหลังบ้านเวอร์ชันเก่าไม่เก็บค่า itemId (ทำให้ไอดีหายกลายเป็น "-")
+            if ((payload.action === 'addItem' || payload.action === 'editItem') && payload.item && cleanStr(payload.item.itemId)) {
+              const expectedId = cleanStr(payload.item.itemId).toLowerCase();
+              const stillExists = Object.keys(inventory).some(sk =>
+                getItemsInSlot(sk).some(b => cleanStr(b.itemId).toLowerCase() === expectedId)
+              );
+              if (!stillExists) {
+                showToast('⚠️ หลังบ้าน Apps Script ยังเป็นเวอร์ชันเก่าจึงไม่บันทึก "ไอดี" — กรุณาอัปเดตและ Deploy Code.gs เป็นเวอร์ชันใหม่ (V6.4)', 'error');
+              }
+            }
           } else {
-            if (data.version) syncState.backendVersion = String(data.version);
+            syncState.backendVersion = data.version ? String(data.version) : '';
             syncState.status = 'online';
             syncState.lastSyncAt = new Date();
             syncState.lastError = '';
@@ -1535,6 +1747,44 @@
 
     function syncPickItem({ batchId, itemId, takeQty = 0, pickAll = false }) {
       return enqueueCloudWrite({ action: 'pickItem', batchId, itemId, takeQty, pickAll });
+    }
+
+    function syncGroupItems({ slotKey, sourceBatchIds, groupId }) {
+      return enqueueCloudWrite({
+        action: 'groupItems',
+        slotKey: normalizeSlotKey(slotKey),
+        sourceBatchIds,
+        groupId
+      });
+    }
+
+    function syncUngroupItems({ groupId, batchId = '' }) {
+      return enqueueCloudWrite({
+        action: 'ungroupItems',
+        groupId,
+        batchId
+      });
+    }
+
+    function syncMoveGroup({ groupId, toSlotKey, remark }) {
+      const payload = {
+        action: 'moveGroup',
+        groupId,
+        toSlotKey: normalizeSlotKey(toSlotKey)
+      };
+      if (remark !== undefined) payload.remark = remark;
+      return enqueueCloudWrite(payload);
+    }
+
+    function syncPickGroup({ groupId, pickAll = false, mode = 'fifo', targetBatchId = '', takeQty = 0 }) {
+      return enqueueCloudWrite({
+        action: 'pickGroup',
+        groupId,
+        pickAll,
+        mode,
+        targetBatchId,
+        takeQty
+      });
     }
 
     function syncCleanDuplicates() {
@@ -2224,14 +2474,14 @@
       racks.forEach(r => {
         const { id, wx, wy, w, d } = r;
 
-        // Level 2 & Level 3: visually display up to 4 pallets proportional to item count on that level
+        // Level 2 & Level 3: 1 grouped bundle counts as 1 physical pallet visually
         [
           { level: 'L2', baseY: Z_L2_3D + 0.06 },
           { level: 'L3', baseY: Z_L3_3D + 0.06 }
         ].forEach(lv => {
-          const items = getItemsInSlot(makeRackLevelKey(id, lv.level));
-          const visualCount = Math.min(items.length, 4);
-          const isDense = items.length > 4;
+          const entries = getSlotDisplayEntries(makeRackLevelKey(id, lv.level));
+          const visualCount = Math.min(entries.length, 4);
+          const isDense = entries.length > 4;
           for (let pi = 0; pi < visualCount; pi++) {
             const px = wx + 0.14 + pi * palStep + palStep / 2;
             const pz = wy + d / 2;
@@ -2253,11 +2503,11 @@
           }
         });
 
-        // Level 1 (Floor): visually display up to 12 units (3 cols x 2 depth x 2 stacked)
-        const floorItems = getItemsInSlot(makeRackLevelKey(id, 'L1'));
+        // Level 1 (Floor): 1 grouped bundle counts as 1 physical unit visually
+        const floorEntries = getSlotDisplayEntries(makeRackLevelKey(id, 'L1'));
         const colXs = [wx + w * 0.20, wx + w * 0.50, wx + w * 0.80];
         const depthZs = [wy + d * 0.30, wy + d * 0.72];
-        const floorVis = Math.min(floorItems.length, 12);
+        const floorVis = Math.min(floorEntries.length, 12);
         for (let fi = 0; fi < floorVis; fi++) {
           const tier = Math.floor(fi / 6); // 0 = bottom, 1 = top
           const idxInTier = fi % 6;
@@ -2279,11 +2529,11 @@
         m.instanceMatrix.needsUpdate = true;
       });
 
-      // Inbound Zone 3D Pallets (max 21 visual slots: 7 cols x 3 rows)
-      const inItems = getItemsInSlot(SLOT_INBOUND);
+      // Inbound Zone 3D Pallets (1 grouped bundle = 1 physical pallet)
+      const inEntries = getSlotDisplayEntries(SLOT_INBOUND);
       let inCount = 0;
       const maxCols = 7;
-      inItems.slice(0, 21).forEach((_, idx) => {
+      inEntries.slice(0, 21).forEach((_, idx) => {
         const col = idx % maxCols;
         const row = Math.floor(idx / maxCols);
         const px = ZONE_INBOUND.x + 1.55 + col * 2.55;
@@ -2301,10 +2551,10 @@
       instInboundPallet.instanceMatrix.needsUpdate = true;
       instInboundCargo.instanceMatrix.needsUpdate = true;
 
-      // Hold Zone 3D Pallets (max 21 visual slots)
-      const holdItems = getItemsInSlot(SLOT_HOLD);
+      // Hold Zone 3D Pallets (1 grouped bundle = 1 physical pallet)
+      const holdEntries = getSlotDisplayEntries(SLOT_HOLD);
       let holdCount = 0;
-      holdItems.slice(0, 21).forEach((_, idx) => {
+      holdEntries.slice(0, 21).forEach((_, idx) => {
         const col = idx % maxCols;
         const row = Math.floor(idx / maxCols);
         const px = ZONE_HOLD.x + 1.55 + col * 2.55;
@@ -2641,23 +2891,35 @@
             zoneType: 'rack',
             rackId: r.id,
             level: 'ALL',
+            itemId: null,
             title: `Rack ${r.id}`,
-            subtitle: `ชั้น 3: ${stats.l3Count} • ชั้น 2: ${stats.l2Count} • ชั้นพื้น: ${stats.l1Count} (รวม ${stats.totalQty.toLocaleString()} ชิ้น)`,
-            badge: 'RACK',
+            subtitle: `เก็บอยู่ ${stats.totalItems} รายการ • รวม ${stats.totalQty.toLocaleString()} ชิ้น (ชั้น 3: ${stats.l3Count} | ชั้น 2: ${stats.l2Count} | ชั้นพื้น: ${stats.l1Count})`,
+            badge: r.id,
             badgeCls: 'bg-orange-100 text-orange-800'
           });
         }
       });
 
-      // Match Items across Rack levels, INBOUND, HOLD
+      // Match Items across Rack levels, INBOUND, HOLD (traceable even when inside a grouped bundle)
       Object.keys(inventory).forEach(sk => {
         const parsed = parseSlotKey(sk);
         getItemsInSlot(sk).forEach(b => {
-          const hay = `${b.itemId} ${b.partNo} ${b.customer} ${b.lot} ${b.dieMark} ${b.remark} ${parsed.rackId}`.toLowerCase();
+          const hay = `${b.itemId} ${b.partNo} ${b.customer} ${b.lot} ${b.dieMark} ${b.remark} ${b.groupId || ''} ${parsed.rackId}`.toLowerCase();
           if (hay.includes(q)) {
             if (parsed.type === 'inbound') highlightInbound = true;
             else if (parsed.type === 'hold') highlightHold = true;
             else if (parsed.type === 'rack') highlightedRacks.add(parsed.rackId);
+
+            let groupTag = '';
+            let groupExtra = '';
+            if (b.groupId) {
+              const members = getGroupMembersInSlot(sk, b.groupId);
+              if (members.length >= 2) {
+                const gTotal = members.reduce((s, m) => s + m.qty, 0);
+                groupTag = ` 🔗ก้อนรวม ${members.length} ไอดี`;
+                groupExtra = ` (รวมทั้งก้อน ${gTotal.toLocaleString()} ชิ้น)`;
+              }
+            }
 
             const entry = {
               zoneType: parsed.type,
@@ -2665,8 +2927,8 @@
               rackId: parsed.rackId,
               level: parsed.level,
               itemId: b.itemId,
-              title: `ID: ${b.itemId || '-'} • Part ${b.partNo || '-'}${b.customer ? ` (${b.customer})` : ''}`,
-              subtitle: `${formatLocation(sk)} • ${b.qty.toLocaleString()} ชิ้น • Lot: ${b.lot || '-'} • Die: ${b.dieMark || '-'}${b.remark ? ` • ${b.remark}` : ''}`,
+              title: `ID: ${b.itemId || '-'}${groupTag} • Part ${b.partNo || '-'}${b.customer ? ` (${b.customer})` : ''}`,
+              subtitle: `${formatLocation(sk)} • ไอดีนี้ ${b.qty.toLocaleString()} ชิ้น${groupExtra} • Lot: ${b.lot || '-'} • Die: ${b.dieMark || '-'}${b.remark ? ` • ${b.remark}` : ''}`,
               badge: parsed.type === 'inbound' ? 'รอรับเข้า' : (parsed.type === 'hold' ? 'HOLD' : `${parsed.rackId} ${getLevelName(parsed.level)}`),
               badgeCls: parsed.type === 'inbound'
                 ? 'bg-indigo-100 text-indigo-800'
@@ -2674,7 +2936,7 @@
             };
             results.push(entry);
 
-            if (cleanStr(b.itemId).toLowerCase() === q) {
+            if (cleanStr(b.itemId).toLowerCase() === q || splitItemIdTokens(b.itemId).includes(q)) {
               exactIdMatch = entry;
             }
           }
@@ -2686,49 +2948,47 @@
       if (autoJumpOnExactId && exactIdMatch) {
         dropdown.classList.add('hidden');
         jumpToResult(exactIdMatch);
-        showToast(`พบไอดี ${exactIdMatch.itemId} ที่ ${formatLocation(exactIdMatch.slotKey)}`, 'success');
+        showToast(`พบ ${exactIdMatch.title} ที่ ${exactIdMatch.badge}`, 'success');
         return;
       }
 
       if (results.length === 0) {
-        dropdown.innerHTML = `<div class="p-4 text-center text-xs text-slate-500">ไม่พบข้อมูลที่ตรงกับ "${escapeHtml(query)}"</div>`;
-      } else {
-        dropdown.innerHTML = results.slice(0, 35).map((item, idx) => `
-          <button type="button" data-search-idx="${idx}"
-            class="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 border-b border-slate-100 last:border-b-0 flex items-center justify-between gap-2 transition">
-            <div class="min-w-0">
-              <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(item.title)}</div>
-              <div class="text-[11px] text-slate-500 truncate">${escapeHtml(item.subtitle)}</div>
-            </div>
-            <span class="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-lg ${item.badgeCls}">
-              ${escapeHtml(item.badge)}
-            </span>
-          </button>
-        `).join('');
-
-        dropdown.querySelectorAll('[data-search-idx]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const item = results[Number(btn.dataset.searchIdx)];
-            dropdown.classList.add('hidden');
-            jumpToResult(item);
-          });
-        });
+        dropdown.innerHTML = `<div class="p-4 text-center text-xs font-bold text-slate-400">ไม่พบข้อมูลที่ตรงกับ "${escapeHtml(query)}"</div>`;
+        dropdown.classList.remove('hidden');
+        return;
       }
+
+      const shown = results.slice(0, 35);
+      dropdown.innerHTML = shown.map((res, idx) => `
+        <button type="button" data-search-idx="${idx}"
+          class="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 border-b border-slate-100 last:border-b-0 flex items-center justify-between gap-2 transition">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(res.title)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(res.subtitle)}</div>
+          </div>
+          <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg shrink-0 ${res.badgeCls}">${escapeHtml(res.badge)}</span>
+        </button>
+      `).join('');
+
+      dropdown.querySelectorAll('[data-search-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const picked = shown[Number(btn.dataset.searchIdx)];
+          dropdown.classList.add('hidden');
+          if (picked) jumpToResult(picked);
+        });
+      });
       dropdown.classList.remove('hidden');
     }
 
     /*************************************************************************
-     * 8. SHARED ITEM CARD RENDERER (USED BY RACK, INBOUND & HOLD)
+     * 8. SHARED ITEM & GROUP CARD RENDERERS & ACTION BINDINGS
      *************************************************************************/
     function renderItemCardHtml(slotKey, item, contextType) {
       const isFlashed = highlightItemIdOnce && cleanStr(item.itemId) === cleanStr(highlightItemIdOnce);
-      const borderClass = contextType === 'hold'
-        ? 'border-rose-200 bg-white'
-        : (contextType === 'inbound' ? 'border-indigo-200 bg-white' : 'border-slate-200 bg-white');
+      let actionsHtml = '';
 
-      let actionButtons = '';
       if (contextType === 'inbound') {
-        actionButtons = `
+        actionsHtml = `
           <button type="button" data-act="putaway" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 text-xs font-extrabold shadow-sm">⬆️ นำไปเก็บชั้น</button>
           <button type="button" data-act="to-hold" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
@@ -2736,24 +2996,23 @@
           <button type="button" data-act="partial-pick" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-sky-600 hover:bg-sky-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">✂️ แบ่งเอาออก</button>
           <button type="button" data-act="pick-all" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
-            class="bg-slate-700 hover:bg-slate-800 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">🚚 เอาออกหมด</button>
+            class="bg-slate-700 hover:bg-slate-800 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">🚚 เอาออกทั้งหมด</button>
           <button type="button" data-act="edit" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-bold ml-auto">✏️ แก้ไข</button>
         `;
       } else if (contextType === 'hold') {
-        actionButtons = `
+        actionsHtml = `
           <button type="button" data-act="to-inbound" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-3 py-1.5 text-xs font-extrabold shadow-sm">↩️ ย้ายไปรอรับเข้า</button>
           <button type="button" data-act="partial-pick" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg px-2.5 py-1.5 text-xs font-bold">✂️ แบ่งตัดออก</button>
           <button type="button" data-act="pick-all" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
-            class="bg-rose-600 hover:bg-rose-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">🗑️ เอาออกหมด</button>
+            class="bg-rose-600 hover:bg-rose-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">🗑️ เอาออกทั้งหมด</button>
           <button type="button" data-act="edit" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-bold ml-auto">✏️ แก้ไข</button>
         `;
       } else {
-        // On a Rack Level
-        actionButtons = `
+        actionsHtml = `
           <button type="button" data-act="pick-all" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
             class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold">🚚 เอาออกทั้งหมด</button>
           <button type="button" data-act="partial-pick" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(item.batchId)}"
@@ -2768,39 +3027,223 @@
       }
 
       return `
-        <div class="border-2 rounded-2xl p-3.5 shadow-sm space-y-2.5 transition ${borderClass} ${isFlashed ? 'item-flash' : ''}" data-item-card-id="${escapeHtml(item.itemId)}">
+        <div class="bg-white border ${isFlashed ? 'item-flash border-amber-400' : 'border-slate-200'} rounded-2xl p-3.5 shadow-sm space-y-2.5 transition" data-item-card-id="${escapeHtml(item.itemId)}">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0 space-y-1">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-extrabold bg-slate-900 text-amber-300 px-2 py-0.5 rounded-lg font-mono">ID: ${escapeHtml(item.itemId || '-')}</span>
+                <span class="text-xs font-extrabold bg-slate-900 text-amber-300 px-2.5 py-0.5 rounded-lg font-mono">ID: ${escapeHtml(item.itemId || '-')}</span>
                 <span class="text-sm font-extrabold text-slate-900">Part: ${escapeHtml(item.partNo || '-')}</span>
                 ${item.customer ? `<span class="text-[11px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-lg">ลูกค้า: ${escapeHtml(item.customer)}</span>` : ''}
               </div>
-              <div class="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
-                <span>Lot: <b>${escapeHtml(item.lot || '-')}</b></span>
-                <span>Die: <b>${escapeHtml(item.dieMark || '-')}</b></span>
-                <span class="text-slate-400">อัปเดต: ${formatDateShort(item.updatedAt)}</span>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                <span>Lot: <b class="text-slate-700">${escapeHtml(item.lot || '-')}</b></span>
+                <span>Die: <b class="text-slate-700">${escapeHtml(item.dieMark || '-')}</b></span>
+                <span>อัปเดต: ${escapeHtml(formatDateShort(item.updatedAt))}</span>
               </div>
-              ${item.remark ? `
-                <div class="text-xs px-2.5 py-1 rounded-xl ${contextType === 'hold' ? 'bg-rose-50 border border-rose-200 text-rose-800 font-semibold' : 'bg-amber-50 border border-amber-200 text-amber-900'}">
-                  📝 Remark: ${escapeHtml(item.remark)}
-                </div>
-              ` : ''}
+              ${item.remark ? `<div class="text-xs bg-amber-50 border border-amber-200 text-amber-950 rounded-xl px-2.5 py-1.5 font-medium">📝 ${escapeHtml(item.remark)}</div>` : ''}
             </div>
-            <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1 text-right shrink-0">
-              <div class="text-base font-extrabold text-emerald-700">${item.qty.toLocaleString()}</div>
-              <div class="text-[10px] font-bold text-emerald-600">ชิ้น</div>
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3 py-1 text-right shrink-0">
+              <div class="text-base font-extrabold">${item.qty.toLocaleString()}</div>
+              <div class="text-[10px] font-bold">ชิ้น</div>
             </div>
           </div>
-          ${canEdit() ? `<div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">${actionButtons}</div>` : ''}
+          ${canEdit() ? `<div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">${actionsHtml}</div>` : ''}
         </div>
       `;
+    }
+
+    function renderGroupCardHtml(slotKey, groupEntry, contextType) {
+      const { groupId, partNo, items, totalQty } = groupEntry;
+      const customers = [...new Set(items.map(b => cleanStr(b.customer)).filter(Boolean))];
+      const hasFlashedMember = Boolean(
+        highlightItemIdOnce && items.some(b => cleanStr(b.itemId) === cleanStr(highlightItemIdOnce))
+      );
+
+      let groupActions = '';
+      if (contextType === 'inbound') {
+        groupActions = `
+          <button type="button" data-gact="putaway" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 text-xs font-extrabold shadow-sm">⬆️ นำก้อนนี้ไปเก็บชั้น</button>
+          <button type="button" data-gact="to-hold" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg px-2.5 py-1.5 text-xs font-bold">⛔ ย้ายทั้งก้อนไป HOLD</button>
+          <button type="button" data-gact="partial-pick" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-sky-600 hover:bg-sky-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">✂️ แบ่งเอาออก</button>
+          <button type="button" data-gact="pick-all" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-slate-700 hover:bg-slate-800 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">🚚 เอาออกทั้งก้อน</button>
+          <button type="button" data-gact="ungroup" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg px-2.5 py-1.5 text-xs font-bold ml-auto">🔓 แยกกลุ่ม</button>
+        `;
+      } else if (contextType === 'hold') {
+        groupActions = `
+          <button type="button" data-gact="to-inbound" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-3 py-1.5 text-xs font-extrabold shadow-sm">↩️ ย้ายทั้งก้อนไปรอรับเข้า</button>
+          <button type="button" data-gact="partial-pick" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg px-2.5 py-1.5 text-xs font-bold">✂️ แบ่งตัดออก</button>
+          <button type="button" data-gact="pick-all" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-rose-600 hover:bg-rose-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">🗑️ เอาออกทั้งก้อน</button>
+          <button type="button" data-gact="ungroup" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg px-2.5 py-1.5 text-xs font-bold ml-auto">🔓 แยกกลุ่ม</button>
+        `;
+      } else {
+        groupActions = `
+          <button type="button" data-gact="pick-all" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold">🚚 เอาออกทั้งก้อน</button>
+          <button type="button" data-gact="partial-pick" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-sky-600 hover:bg-sky-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">✂️ แบ่งเอาออกบางส่วน</button>
+          <button type="button" data-gact="move-rack" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-2.5 py-1.5 text-xs font-bold">⇄ ย้ายทั้งก้อน</button>
+          <button type="button" data-gact="to-hold" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-lg px-2.5 py-1.5 text-xs font-bold">⛔ ย้ายทั้งก้อนไป HOLD</button>
+          <button type="button" data-gact="ungroup" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}"
+            class="bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg px-2.5 py-1.5 text-xs font-bold ml-auto">🔓 แยกกลุ่ม</button>
+        `;
+      }
+
+      const memberRowsHtml = items.map((m, idx) => {
+        const isFlashed = highlightItemIdOnce && cleanStr(m.itemId) === cleanStr(highlightItemIdOnce);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-white border ${isFlashed ? 'item-flash border-amber-400' : 'border-purple-200/80'} rounded-xl px-2.5 py-2" data-item-card-id="${escapeHtml(m.itemId)}">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-extrabold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded">#${idx + 1}</span>
+                <span class="text-xs font-extrabold bg-slate-900 text-amber-300 px-2 py-0.5 rounded-md font-mono">ID: ${escapeHtml(m.itemId || '-')}</span>
+                <span class="text-[11px] text-slate-600">Lot: <b>${escapeHtml(m.lot || '-')}</b></span>
+                <span class="text-[11px] text-slate-600">Die: <b>${escapeHtml(m.dieMark || '-')}</b></span>
+                ${m.customer ? `<span class="text-[10px] font-bold bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded">${escapeHtml(m.customer)}</span>` : ''}
+              </div>
+              ${m.remark ? `<div class="text-[11px] text-amber-900">📝 ${escapeHtml(m.remark)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-0.5">${m.qty.toLocaleString()} ชิ้น</span>
+              ${canEdit() ? `
+                <button type="button" data-act="partial-pick" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(m.batchId)}" title="แบ่งเอาออกเฉพาะไอดีนี้"
+                  class="bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg px-2 py-1 text-[11px] font-bold">✂️</button>
+                <button type="button" data-act="edit" data-sk="${escapeHtml(slotKey)}" data-bid="${escapeHtml(m.batchId)}" title="แก้ไขข้อมูลไอดีนี้"
+                  class="bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg px-2 py-1 text-[11px] font-bold">✏️</button>
+                <button type="button" data-gact="detach-one" data-sk="${escapeHtml(slotKey)}" data-gid="${escapeHtml(groupId)}" data-bid="${escapeHtml(m.batchId)}" title="แยกไอดีนี้ออกจากก้อนรวม"
+                  class="bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg px-2 py-1 text-[11px] font-bold">🔓</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="border-2 border-purple-400 bg-purple-50/60 rounded-2xl p-3.5 shadow-sm space-y-2.5 transition ${hasFlashedMember ? 'ring-2 ring-amber-400' : ''}">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-extrabold bg-purple-700 text-white px-2.5 py-0.5 rounded-lg">🔗 ก้อนรวม (${items.length} ไอดี)</span>
+                <span class="text-sm font-extrabold text-slate-900">Part: ${escapeHtml(partNo || '-')}</span>
+                ${customers.length ? `<span class="text-[11px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-lg">ลูกค้า: ${escapeHtml(customers.join(', '))}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-purple-900 font-semibold">
+                สอบกลับรายไอดีได้ครบทุกตัว (${items.map(m => `${escapeHtml(m.itemId)}: ${m.qty.toLocaleString()}`).join(' + ')})
+              </div>
+            </div>
+            <div class="bg-purple-700 text-white rounded-xl px-3 py-1 text-right shrink-0 shadow-sm">
+              <div class="text-base font-extrabold">${totalQty.toLocaleString()}</div>
+              <div class="text-[10px] font-bold text-purple-200">ชิ้นรวม (${items.length} ID)</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">${memberRowsHtml}</div>
+
+          ${canEdit() ? `<div class="flex flex-wrap gap-1.5 pt-2 border-t border-purple-200">${groupActions}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderSlotEntriesHtml(slotKey, contextType, filterText = '') {
+      const q = cleanStr(filterText).toLowerCase();
+      const entries = getSlotDisplayEntries(slotKey).filter(entry => {
+        if (!q) return true;
+        if (entry.kind === 'single') {
+          const b = entry.item;
+          return `${b.itemId} ${b.partNo} ${b.customer} ${b.lot} ${b.dieMark} ${b.remark}`.toLowerCase().includes(q);
+        }
+        return entry.items.some(b => `${b.itemId} ${b.partNo} ${b.customer} ${b.lot} ${b.dieMark} ${b.remark} ${entry.groupId}`.toLowerCase().includes(q));
+      });
+      return entries.map(entry => entry.kind === 'group'
+        ? renderGroupCardHtml(slotKey, entry, contextType)
+        : renderItemCardHtml(slotKey, entry.item, contextType)
+      ).join('');
     }
 
     function bindItemCardActions(containerEl) {
       containerEl.querySelectorAll('[data-open-login-inline]').forEach(btn => {
         btn.addEventListener('click', openLoginModal);
       });
+
+      // Group-level actions (whole bundle or detach single member)
+      containerEl.querySelectorAll('[data-gact]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!requireEditPermission(false)) return;
+          const gact = btn.dataset.gact;
+          const sk = btn.dataset.sk;
+          const gid = btn.dataset.gid;
+          const members = getGroupMembersInSlot(sk, gid);
+          if (members.length === 0) return;
+          const totalQty = members.reduce((s, m) => s + m.qty, 0);
+          const partNo = members[0].partNo;
+
+          if (gact === 'putaway' || gact === 'move-rack') {
+            openMoveRackModal(sk, null, gact === 'putaway', gid);
+          } else if (gact === 'partial-pick') {
+            openPartialPickModal(sk, null, gid);
+          } else if (gact === 'pick-all') {
+            const breakdown = members.map(m => `• ID ${m.itemId}: ${m.qty.toLocaleString()} ชิ้น`).join('\n');
+            openConfirm(
+              'ยืนยันเอาสินค้าออกทั้งก้อนรวม',
+              `ต้องการเอาสินค้าก้อนรวม Part ${partNo} (${members.length} ไอดี • รวม ${totalQty.toLocaleString()} ชิ้น) ออกจาก ${formatLocation(sk)} ใช่หรือไม่?\n\n${breakdown}`,
+              async () => {
+                const rem = getItemsInSlot(sk).filter(x => cleanStr(x.groupId) !== gid);
+                if (rem.length === 0) delete inventory[sk];
+                else inventory[sk] = normalizeSlotData({ batches: rem });
+                await syncPickGroup({ groupId: gid, pickAll: true });
+                showToast(`เอาสินค้าก้อนรวม Part ${partNo} (${totalQty.toLocaleString()} ชิ้น) ออกทั้งหมดเรียบร้อย`, 'success');
+              },
+              'ยืนยันเอาออกทั้งก้อน',
+              'bg-emerald-600 hover:bg-emerald-700'
+            );
+          } else if (gact === 'to-hold') {
+            openZoneTransferModal(sk, null, SLOT_HOLD, gid);
+          } else if (gact === 'to-inbound') {
+            openZoneTransferModal(sk, null, SLOT_INBOUND, gid);
+          } else if (gact === 'ungroup') {
+            openConfirm(
+              'ยืนยันแยกกลุ่มทั้งหมด',
+              `ต้องการแยกก้อนรวม Part ${partNo} (${members.length} ไอดี) กลับเป็นรายการเดี่ยวแยกกันใช่หรือไม่?\n(ข้อมูลและยอดชิ้นของแต่ละไอดีจะยังอยู่ครบเหมือนเดิม)`,
+              async () => {
+                const updated = getItemsInSlot(sk).map(x => cleanStr(x.groupId) === gid ? { ...x, groupId: '' } : x);
+                inventory[sk] = normalizeSlotData({ batches: updated });
+                await syncUngroupItems({ groupId: gid });
+                showToast(`แยกก้อนรวม Part ${partNo} กลับเป็น ${members.length} ไอดีเดี่ยวแล้ว`, 'success');
+              },
+              'ยืนยันแยกกลุ่ม',
+              'bg-purple-600 hover:bg-purple-700'
+            );
+          } else if (gact === 'detach-one') {
+            const bid = btn.dataset.bid;
+            const target = members.find(m => m.batchId === bid);
+            if (!target) return;
+            openConfirm(
+              'ยืนยันแยกไอดีนี้ออกจากก้อนรวม',
+              `ต้องการแยก ID ${target.itemId} (${target.qty.toLocaleString()} ชิ้น) ออกจากก้อนรวมนี้ใช่หรือไม่?`,
+              async () => {
+                const updated = getItemsInSlot(sk).map(x => x.batchId === bid ? { ...x, groupId: '' } : x);
+                inventory[sk] = normalizeSlotData({ batches: updated });
+                await syncUngroupItems({ groupId: gid, batchId: bid });
+                showToast(`แยก ID ${target.itemId} ออกจากก้อนรวมเรียบร้อย`, 'success');
+              },
+              'แยกไอดีนี้ออก',
+              'bg-purple-600 hover:bg-purple-700'
+            );
+          }
+        });
+      });
+
+      // Single-item actions
       containerEl.querySelectorAll('[data-act]').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!requireEditPermission(false)) return;
@@ -2898,24 +3341,37 @@
       body.innerHTML = renderReadOnlyBannerHtml() + levelsToShow.map(lv => {
         const sk = makeRackLevelKey(rackId, lv.code);
         const items = getItemsInSlot(sk);
+        const entriesCount = getSlotDisplayEntries(sk).length;
         const lvQty = items.reduce((s, b) => s + b.qty, 0);
+        const mergeableCount = getMergeablePartsInSlot(sk).length;
+        const countSummary = entriesCount !== items.length
+          ? `เก็บอยู่ ${entriesCount} ก้อน (${items.length} ไอดี) • รวม ${lvQty.toLocaleString()} ชิ้น`
+          : `เก็บอยู่ ${items.length} รายการ • รวม ${lvQty.toLocaleString()} ชิ้น`;
         return `
           <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-extrabold text-slate-900">${lv.name} (${rackId})</h3>
-                <p class="text-[11px] text-slate-500">เก็บอยู่ ${items.length} รายการ • รวม ${lvQty.toLocaleString()} ชิ้น</p>
+                <p class="text-[11px] text-slate-500">${countSummary}</p>
               </div>
               ${allowEdit ? `
-                <button type="button" data-add-level-sk="${escapeHtml(sk)}"
-                  class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-3 py-1.5 text-xs font-extrabold shadow-sm transition">
-                  + เก็บงานเข้า${lv.short}
-                </button>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${mergeableCount > 0 ? `
+                    <button type="button" data-merge-level-sk="${escapeHtml(sk)}"
+                      class="bg-purple-600 hover:bg-purple-700 text-white rounded-xl px-3 py-1.5 text-xs font-extrabold shadow-sm transition">
+                      🔗 กรุ๊ปรวมก้อน
+                    </button>
+                  ` : ''}
+                  <button type="button" data-add-level-sk="${escapeHtml(sk)}"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-3 py-1.5 text-xs font-extrabold shadow-sm transition">
+                    + เก็บงานเข้า${lv.short}
+                  </button>
+                </div>
               ` : ''}
             </div>
             ${items.length === 0
               ? `<div class="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl py-5 text-center text-xs font-bold text-slate-400">ชั้นนี้ว่างอยู่${allowEdit ? ` — กด "+ เก็บงานเข้า${lv.short}" หรือย้ายจากพื้นที่รอรับเข้า` : ''}</div>`
-              : `<div class="space-y-2.5">${items.map(item => renderItemCardHtml(sk, item, 'rack')).join('')}</div>`
+              : `<div class="space-y-2.5">${renderSlotEntriesHtml(sk, 'rack')}</div>`
             }
             ${lv.code !== 'L1' ? '<div class="rack-beam-bar"></div>' : ''}
           </section>
@@ -2925,6 +3381,11 @@
       body.querySelectorAll('[data-add-level-sk]').forEach(btn => {
         btn.addEventListener('click', () => {
           openItemFormModal({ mode: 'add', slotKey: btn.dataset.addLevelSk });
+        });
+      });
+      body.querySelectorAll('[data-merge-level-sk]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openMergeGroupModal(btn.dataset.mergeLevelSk);
         });
       });
       bindItemCardActions(body);
@@ -2947,29 +3408,28 @@
       const totalQty = allItems.reduce((s, b) => s + b.qty, 0);
       document.getElementById('inboundModalSub').textContent = `รอจัดเก็บ ${allItems.length} รายการ • รวม ${totalQty.toLocaleString()} ชิ้น`;
       document.getElementById('btnAddInboundItem').classList.toggle('hidden', !canEdit());
+      document.getElementById('btnMergeInbound').classList.toggle(
+        'hidden',
+        !(canEdit() && getMergeablePartsInSlot(SLOT_INBOUND).length > 0)
+      );
 
-      const q = cleanStr(document.getElementById('inboundFilterInput').value).toLowerCase();
-      const filtered = q
-        ? allItems.filter(b => `${b.itemId} ${b.partNo} ${b.customer} ${b.lot} ${b.dieMark} ${b.remark}`.toLowerCase().includes(q))
-        : allItems;
+      const q = cleanStr(document.getElementById('inboundFilterInput').value);
+      const cardsHtml = renderSlotEntriesHtml(SLOT_INBOUND, 'inbound', q);
 
       const listEl = document.getElementById('inboundList');
-      const banner = renderReadOnlyBannerHtml();
-      if (filtered.length === 0) {
-        listEl.innerHTML = banner + `
-          <div class="bg-white border-2 border-dashed border-indigo-200 rounded-2xl p-8 text-center text-slate-500 text-xs">
+      if (!cardsHtml) {
+        listEl.innerHTML = renderReadOnlyBannerHtml() + `
+          <div class="bg-white border-2 border-dashed border-indigo-200 rounded-2xl py-8 text-center text-xs font-bold text-slate-400">
             ${allItems.length === 0
-              ? (canEdit()
-                ? 'ยังไม่มีสินค้าในพื้นที่รอรับเข้า<br/>กดปุ่ม "+ บรรจุชิ้นงานรอรับเข้า" เพื่อคีย์เลขไอดีและรายละเอียดงาน'
-                : 'ยังไม่มีสินค้าในพื้นที่รอรับเข้า')
-              : 'ไม่พบรายการที่ตรงกับคำกรอง'}
+              ? 'ยังไม่มีชิ้นงานในพื้นที่รอรับเข้า — กด "+ บรรจุชิ้นงานรอรับเข้า" เพื่อเพิ่มรายการใหม่'
+              : `ไม่พบรายการที่ตรงกับ "${escapeHtml(q)}"`}
           </div>
         `;
         bindItemCardActions(listEl);
         return;
       }
 
-      listEl.innerHTML = banner + filtered.map(item => renderItemCardHtml(SLOT_INBOUND, item, 'inbound')).join('');
+      listEl.innerHTML = renderReadOnlyBannerHtml() + cardsHtml;
       bindItemCardActions(listEl);
     }
 
@@ -2987,136 +3447,159 @@
       const totalQty = allItems.reduce((s, b) => s + b.qty, 0);
       document.getElementById('holdModalSub').textContent = `กักกันอยู่ ${allItems.length} รายการ • รวม ${totalQty.toLocaleString()} ชิ้น`;
       document.getElementById('btnAddHoldItem').classList.toggle('hidden', !canEdit());
+      document.getElementById('btnMergeHold').classList.toggle(
+        'hidden',
+        !(canEdit() && getMergeablePartsInSlot(SLOT_HOLD).length > 0)
+      );
 
-      const q = cleanStr(document.getElementById('holdFilterInput').value).toLowerCase();
-      const filtered = q
-        ? allItems.filter(b => `${b.itemId} ${b.partNo} ${b.customer} ${b.lot} ${b.dieMark} ${b.remark}`.toLowerCase().includes(q))
-        : allItems;
+      const q = cleanStr(document.getElementById('holdFilterInput').value);
+      const cardsHtml = renderSlotEntriesHtml(SLOT_HOLD, 'hold', q);
 
       const listEl = document.getElementById('holdList');
-      const banner = renderReadOnlyBannerHtml();
-      if (filtered.length === 0) {
-        listEl.innerHTML = banner + `
-          <div class="bg-white border-2 border-dashed border-rose-200 rounded-2xl p-8 text-center text-slate-500 text-xs">
+      if (!cardsHtml) {
+        listEl.innerHTML = renderReadOnlyBannerHtml() + `
+          <div class="bg-white border-2 border-dashed border-rose-200 rounded-2xl py-8 text-center text-xs font-bold text-slate-400">
             ${allItems.length === 0
-              ? 'ไม่มีงานค้างในพื้นที่ HOLD'
-              : 'ไม่พบรายการที่ตรงกับคำกรอง'}
+              ? 'ไม่มีสินค้าที่ถูก HOLD ในขณะนี้'
+              : `ไม่พบรายการที่ตรงกับ "${escapeHtml(q)}"`}
           </div>
         `;
         bindItemCardActions(listEl);
         return;
       }
 
-      listEl.innerHTML = banner + filtered.map(item => renderItemCardHtml(SLOT_HOLD, item, 'hold')).join('');
+      listEl.innerHTML = renderReadOnlyBannerHtml() + cardsHtml;
       bindItemCardActions(listEl);
     }
 
     /*************************************************************************
-     * 11. MODAL 4: ITEM FORM (ADD / EDIT + PULL FROM INBOUND)
+     * 11. MODAL 4: ITEM FORM (ADD / EDIT + QUICK PULL FROM INBOUND)
      *************************************************************************/
     function openItemFormModal({ mode = 'add', slotKey = SLOT_INBOUND, batchId = null }) {
       if (!requireEditPermission(false)) return;
-      itemFormState = { mode, slotKey, batchId };
+      itemFormState = { mode, slotKey: normalizeSlotKey(slotKey), batchId };
+
       const errBox = document.getElementById('itemFormError');
       errBox.classList.add('hidden');
       errBox.textContent = '';
 
-      const fItemId = document.getElementById('fItemId');
-      const fPartNo = document.getElementById('fPartNo');
-      const fCustomer = document.getElementById('fCustomer');
-      const fLot = document.getElementById('fLot');
-      const fDie = document.getElementById('fDie');
-      const fQty = document.getElementById('fQty');
-      const fRemark = document.getElementById('fRemark');
-
-      const parsed = parseSlotKey(slotKey);
-
-      if (mode === 'edit') {
-        const item = getItemsInSlot(slotKey).find(x => x.batchId === batchId);
-        if (!item) return;
-        document.getElementById('itemFormTitle').textContent = '✏️ แก้ไขรายละเอียดชิ้นงาน';
-        document.getElementById('itemFormSub').textContent = formatLocation(slotKey);
-        fItemId.value = item.itemId || '';
-        fPartNo.value = item.partNo || '';
-        fCustomer.value = item.customer || '';
-        fLot.value = item.lot || '';
-        fDie.value = item.dieMark || '';
-        fQty.value = item.qty;
-        fRemark.value = item.remark || '';
-      } else {
-        document.getElementById('itemFormTitle').textContent =
-          parsed.type === 'inbound' ? '+ บรรจุชิ้นงานรอรับเข้า' :
-          (parsed.type === 'hold' ? '+ เพิ่มชิ้นงานเข้าพื้นที่ HOLD' : `+ เก็บงานเข้า ${formatLocation(slotKey)}`);
-        document.getElementById('itemFormSub').textContent = formatLocation(slotKey);
-        fItemId.value = '';
-        fPartNo.value = '';
-        fCustomer.value = '';
-        fLot.value = '';
-        fDie.value = '';
-        fQty.value = '';
-        fRemark.value = '';
-      }
-
-      // Quick Pull from Inbound Banner when adding directly to a Rack Level
+      const parsed = parseSlotKey(itemFormState.slotKey);
       const pullBanner = document.getElementById('pullFromInboundBanner');
       const pickerList = document.getElementById('inboundPickerList');
+      pullBanner.classList.add('hidden');
       pickerList.classList.add('hidden');
-      const inboundItems = getItemsInSlot(SLOT_INBOUND);
+      pickerList.innerHTML = '';
 
-      if (mode === 'add' && parsed.type === 'rack' && inboundItems.length > 0) {
-        pullBanner.classList.remove('hidden');
-        pickerList.innerHTML = inboundItems.map(item => `
-          <div class="bg-white border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-xs font-extrabold text-slate-900 truncate">ID: ${escapeHtml(item.itemId)} • Part ${escapeHtml(item.partNo)} (${item.qty.toLocaleString()} ชิ้น)</div>
-              <div class="text-[11px] text-slate-500 truncate">${item.customer ? `ลูกค้า: ${escapeHtml(item.customer)} • ` : ''}Lot: ${escapeHtml(item.lot || '-')} • Die: ${escapeHtml(item.dieMark || '-')}</div>
-            </div>
-            <button type="button" data-pull-inbound="${escapeHtml(item.batchId)}"
-              class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold shrink-0">
-              เก็บชั้นนี้
-            </button>
-          </div>
-        `).join('');
-
-        pickerList.querySelectorAll('[data-pull-inbound]').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            if (btn.disabled) return;
-            btn.disabled = true;
-            const bid = btn.dataset.pullInbound;
-            const srcItems = getItemsInSlot(SLOT_INBOUND);
-            const targetItem = srcItems.find(x => x.batchId === bid);
-            if (!targetItem) return;
-
-            const remIn = srcItems.filter(x => x.batchId !== bid);
-            if (remIn.length === 0) delete inventory[SLOT_INBOUND];
-            else inventory[SLOT_INBOUND] = normalizeSlotData({ batches: remIn });
-
-            const destItems = [...getItemsInSlot(slotKey), { ...targetItem, updatedAt: new Date().toISOString() }];
-            inventory[slotKey] = normalizeSlotData({ batches: destItems });
-
-            closeItemFormModal();
-            const ok = await syncMoveItem({ batchId: targetItem.batchId, itemId: targetItem.itemId, toSlotKey: slotKey });
-            if (ok) showToast(`นำ ID ${targetItem.itemId} เก็บเข้า ${formatLocation(slotKey)} เรียบร้อย`, 'success');
-          });
-        });
+      if (mode === 'edit') {
+        const existing = getItemsInSlot(itemFormState.slotKey).find(x => x.batchId === batchId);
+        if (!existing) return;
+        document.getElementById('itemFormTitle').textContent = '✏️ แก้ไขข้อมูลชิ้นงาน';
+        document.getElementById('itemFormSub').textContent = formatLocation(itemFormState.slotKey);
+        document.getElementById('btnSubmitItemForm').textContent = 'บันทึกการแก้ไข';
+        document.getElementById('fItemId').value = existing.itemId || '';
+        document.getElementById('fPartNo').value = existing.partNo || '';
+        document.getElementById('fCustomer').value = existing.customer || '';
+        document.getElementById('fLot').value = existing.lot || '';
+        document.getElementById('fDie').value = existing.dieMark || '';
+        document.getElementById('fQty').value = String(existing.qty || '');
+        document.getElementById('fRemark').value = existing.remark || '';
       } else {
-        pullBanner.classList.add('hidden');
+        document.getElementById('itemFormTitle').textContent = parsed.type === 'inbound'
+          ? '+ บรรจุชิ้นงานรอรับเข้า'
+          : (parsed.type === 'hold' ? '+ เพิ่มงานเข้าพื้นที่ HOLD' : '+ เก็บงานขึ้นชั้นวาง');
+        document.getElementById('itemFormSub').textContent = formatLocation(itemFormState.slotKey);
+        document.getElementById('btnSubmitItemForm').textContent = 'บันทึกข้อมูล';
+        document.getElementById('fItemId').value = '';
+        document.getElementById('fPartNo').value = '';
+        document.getElementById('fCustomer').value = '';
+        document.getElementById('fLot').value = '';
+        document.getElementById('fDie').value = '';
+        document.getElementById('fQty').value = '';
+        document.getElementById('fRemark').value = '';
+
+        const inboundEntries = getSlotDisplayEntries(SLOT_INBOUND);
+        if (parsed.type === 'rack' && inboundEntries.length > 0) {
+          pullBanner.classList.remove('hidden');
+          pickerList.innerHTML = inboundEntries.map(entry => {
+            if (entry.kind === 'group') {
+              const idList = entry.items.map(m => `${m.itemId}(${m.qty})`).join(' + ');
+              return `
+                <button type="button" data-pull-gid="${escapeHtml(entry.groupId)}"
+                  class="w-full text-left bg-purple-50 hover:bg-purple-100 border border-purple-300 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition">
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-purple-950 truncate">🔗 ก้อนรวม (${entry.items.length} ไอดี) • Part ${escapeHtml(entry.partNo || '-')}</div>
+                    <div class="text-[11px] text-purple-700 truncate">${escapeHtml(idList)}</div>
+                  </div>
+                  <span class="text-xs font-extrabold text-white bg-purple-600 px-2 py-0.5 rounded-lg shrink-0">${entry.totalQty.toLocaleString()} ชิ้น</span>
+                </button>
+              `;
+            }
+            const b = entry.item;
+            return `
+              <button type="button" data-pull-bid="${escapeHtml(b.batchId)}"
+                class="w-full text-left bg-white hover:bg-indigo-100 border border-indigo-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">ID: ${escapeHtml(b.itemId || '-')} • Part ${escapeHtml(b.partNo || '-')}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${b.customer ? `${escapeHtml(b.customer)} • ` : ''}Lot: ${escapeHtml(b.lot || '-')} • Die: ${escapeHtml(b.dieMark || '-')}</div>
+                </div>
+                <span class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg shrink-0">${b.qty.toLocaleString()} ชิ้น</span>
+              </button>
+            `;
+          }).join('');
+
+          pickerList.querySelectorAll('[data-pull-gid]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const pullGid = btn.dataset.pullGid;
+              const srcItems = getItemsInSlot(SLOT_INBOUND);
+              const groupMembers = srcItems.filter(x => cleanStr(x.groupId) === pullGid);
+              if (groupMembers.length === 0) return;
+              const destSk = itemFormState.slotKey;
+
+              const remSrc = srcItems.filter(x => cleanStr(x.groupId) !== pullGid);
+              if (remSrc.length === 0) delete inventory[SLOT_INBOUND];
+              else inventory[SLOT_INBOUND] = normalizeSlotData({ batches: remSrc });
+
+              inventory[destSk] = normalizeSlotData({ batches: [...getItemsInSlot(destSk), ...groupMembers] });
+              closeItemFormModal();
+              const ok = await syncMoveGroup({ groupId: pullGid, toSlotKey: destSk });
+              if (ok) showToast(`ดึงก้อนรวม Part ${groupMembers[0].partNo} (${groupMembers.length} ไอดี) ขึ้น ${formatLocation(destSk)} เรียบร้อย`, 'success');
+            });
+          });
+
+          pickerList.querySelectorAll('[data-pull-bid]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const pullBid = btn.dataset.pullBid;
+              const srcItems = getItemsInSlot(SLOT_INBOUND);
+              const target = srcItems.find(x => x.batchId === pullBid);
+              if (!target) return;
+              const destSk = itemFormState.slotKey;
+
+              const remSrc = srcItems.filter(x => x.batchId !== pullBid);
+              if (remSrc.length === 0) delete inventory[SLOT_INBOUND];
+              else inventory[SLOT_INBOUND] = normalizeSlotData({ batches: remSrc });
+
+              const moved = { ...target, groupId: '', updatedAt: new Date().toISOString() };
+              inventory[destSk] = normalizeSlotData({ batches: [...getItemsInSlot(destSk), moved] });
+              closeItemFormModal();
+              const ok = await syncMoveItem({ batchId: target.batchId, itemId: target.itemId, toSlotKey: destSk });
+              if (ok) showToast(`ดึง ID ${target.itemId} ขึ้น ${formatLocation(destSk)} เรียบร้อย`, 'success');
+            });
+          });
+        }
       }
 
       document.getElementById('itemFormModal').classList.remove('hidden');
-      setTimeout(() => fItemId.focus(), 60);
+      setTimeout(() => document.getElementById('fItemId').focus(), 60);
     }
 
     function closeItemFormModal() {
       document.getElementById('itemFormModal').classList.add('hidden');
     }
 
-    document.getElementById('btnToggleInboundPicker').addEventListener('click', () => {
-      document.getElementById('inboundPickerList').classList.toggle('hidden');
-    });
-
     document.getElementById('itemForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = document.getElementById('btnSubmitItemForm');
+      if (submitBtn.disabled) return;
       const errBox = document.getElementById('itemFormError');
       errBox.classList.add('hidden');
 
@@ -3141,39 +3624,45 @@
         return;
       }
 
-      const sk = itemFormState.slotKey;
-      const nowIso = new Date().toISOString();
-      const existing = getItemsInSlot(sk);
+      submitBtn.disabled = true;
+      try {
+        const sk = itemFormState.slotKey;
+        const nowIso = new Date().toISOString();
+        const existing = getItemsInSlot(sk);
 
-      if (itemFormState.mode === 'edit') {
-        let editedItem = null;
-        const updated = existing.map(b => {
-          if (b.batchId !== itemFormState.batchId) return b;
-          editedItem = { ...b, itemId, partNo, customer, lot, dieMark, qty, remark, updatedAt: nowIso };
-          return editedItem;
-        });
-        inventory[sk] = normalizeSlotData({ batches: updated });
-        closeItemFormModal();
-        const ok = await syncEditItem(itemFormState.batchId, editedItem);
-        if (ok) showToast('แก้ไขข้อมูลเรียบร้อย', 'success');
-      } else {
-        const newId = uid();
-        const newItem = {
-          id: newId,
-          batchId: newId,
-          itemId,
-          partNo,
-          customer,
-          lot,
-          dieMark,
-          qty,
-          remark,
-          updatedAt: nowIso
-        };
-        inventory[sk] = normalizeSlotData({ batches: [...existing, newItem] });
-        closeItemFormModal();
-        const ok = await syncAddItem(sk, newItem);
-        if (ok) showToast(`บันทึก ID ${itemId} ลง ${formatLocation(sk)} เรียบร้อย`, 'success');
+        if (itemFormState.mode === 'edit') {
+          let editedItem = null;
+          const updated = existing.map(b => {
+            if (b.batchId !== itemFormState.batchId) return b;
+            editedItem = { ...b, itemId, partNo, customer, lot, dieMark, qty, remark, updatedAt: nowIso };
+            return editedItem;
+          });
+          inventory[sk] = normalizeSlotData({ batches: updated });
+          closeItemFormModal();
+          const ok = await syncEditItem(itemFormState.batchId, editedItem);
+          if (ok) showToast('แก้ไขข้อมูลเรียบร้อย', 'success');
+        } else {
+          const newId = uid();
+          const newItem = {
+            id: newId,
+            batchId: newId,
+            itemId,
+            partNo,
+            customer,
+            lot,
+            dieMark,
+            qty,
+            remark,
+            groupId: '',
+            updatedAt: nowIso
+          };
+          inventory[sk] = normalizeSlotData({ batches: [...existing, newItem] });
+          closeItemFormModal();
+          const ok = await syncAddItem(sk, newItem);
+          if (ok) showToast(`บันทึก ID ${itemId} ลง ${formatLocation(sk)} เรียบร้อย`, 'success');
+        }
+      } finally {
+        submitBtn.disabled = false;
       }
     });
 
@@ -3183,86 +3672,104 @@
     function initMoveRackDropdowns() {
       const rowSel = document.getElementById('moveRow');
       const baySel = document.getElementById('moveBay');
-      rowSel.innerHTML = ROW_LETTERS.map(l => `<option value="${l}">ROW ${l}</option>`).join('');
-      baySel.innerHTML = Array.from({ length: RACKS_PER_ROW }, (_, i) => `<option value="${i + 1}">Bay ${i + 1}</option>`).join('');
-    }
+      rowSel.innerHTML = ROW_LETTERS.map(r => `<option value="${r}">ROW ${r}</option>`).join('');
+      baySel.innerHTML = Array.from({ length: RACKS_PER_ROW }, (_, i) => i + 1)
+        .map(n => `<option value="${n}">Bay ${n}</option>`).join('');
 
-    function getSelectedMoveRackDestKey() {
-      const row = document.getElementById('moveRow').value;
-      const bay = document.getElementById('moveBay').value;
-      return makeRackLevelKey(`${row}${bay}`, moveRackState.destLevel || 'L1');
+      rowSel.addEventListener('change', renderMoveRackDestPreview);
+      baySel.addEventListener('change', renderMoveRackDestPreview);
+      document.querySelectorAll('.level-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          moveRackState.destLevel = btn.dataset.pickLevel;
+          updateMoveRackLevelButtons();
+          renderMoveRackDestPreview();
+        });
+      });
     }
 
     function updateMoveRackLevelButtons() {
       document.querySelectorAll('.level-pick-btn').forEach(btn => {
-        const isSelected = btn.dataset.pickLevel === moveRackState.destLevel;
-        btn.className = isSelected
+        const active = btn.dataset.pickLevel === moveRackState.destLevel;
+        btn.className = active
           ? 'level-pick-btn border-2 border-emerald-500 bg-emerald-50 text-emerald-900 rounded-2xl py-2.5 px-2 text-center font-extrabold text-xs shadow-sm transition'
           : 'level-pick-btn border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-2xl py-2.5 px-2 text-center font-extrabold text-xs transition';
       });
     }
 
-    function updateMoveRackPreview() {
-      const destKey = getSelectedMoveRackDestKey();
+    function renderMoveRackDestPreview() {
+      const row = document.getElementById('moveRow').value;
+      const bay = document.getElementById('moveBay').value;
+      const level = moveRackState.destLevel || 'L1';
+      const destKey = makeRackLevelKey(`${row}${bay}`, level);
       const preview = document.getElementById('moveRackDestPreview');
       const confirmBtn = document.getElementById('btnConfirmMoveRack');
-      const isSame = destKey === moveRackState.sourceSlotKey;
 
-      if (isSame) {
+      if (destKey === moveRackState.sourceSlotKey) {
+        preview.className = 'rounded-2xl p-3.5 text-xs border bg-amber-50 border-amber-300 text-amber-900 space-y-1';
+        preview.innerHTML = `<div class="font-extrabold">⚠️ ตำแหน่งปลายทางซ้ำกับตำแหน่งปัจจุบัน (${formatLocation(destKey)})</div><div>กรุณาเลือก Row, Bay หรือชั้นอื่น</div>`;
         confirmBtn.disabled = true;
-        preview.className = 'rounded-2xl p-3.5 text-xs border bg-slate-100 border-slate-300 text-slate-600 space-y-1';
-        preview.innerHTML = `<b>ตำแหน่งเดิม (${escapeHtml(formatLocation(destKey))})</b><div>กรุณาเลือก Rack หรือชั้นอื่นที่ต้องการย้ายไป</div>`;
         return;
       }
 
       confirmBtn.disabled = false;
-      const destItems = getItemsInSlot(destKey);
-      const destQty = destItems.reduce((s, b) => s + b.qty, 0);
-      preview.className = 'rounded-2xl p-3.5 text-xs border bg-emerald-50 border-emerald-200 text-emerald-900 space-y-1.5';
-      if (destItems.length === 0) {
-        preview.innerHTML = `
-          <div class="font-extrabold">✅ ปลายทาง: ${escapeHtml(formatLocation(destKey))} (ชั้นนี้ว่างอยู่)</div>
-          <div>พร้อมนำสินค้าเข้าเก็บได้ทันที</div>
-        `;
+      const existing = getItemsInSlot(destKey);
+      if (existing.length === 0) {
+        preview.className = 'rounded-2xl p-3.5 text-xs border bg-emerald-50 border-emerald-200 text-emerald-900 space-y-1';
+        preview.innerHTML = `<div class="font-extrabold">✅ ปลายทาง: ${formatLocation(destKey)} (ชั้นนี้ยังว่างอยู่)</div><div>พร้อมนำชิ้นงานเข้าจัดเก็บทันที</div>`;
       } else {
-        const previewList = destItems.slice(0, 4).map(b =>
-          `<div class="bg-white/80 rounded-lg px-2 py-1 text-[11px] text-slate-700">• ID: <b>${escapeHtml(b.itemId)}</b> • Part ${escapeHtml(b.partNo)} (${b.qty.toLocaleString()} ชิ้น)</div>`
-        ).join('');
+        const sumQty = existing.reduce((s, b) => s + b.qty, 0);
+        const listPreview = existing.slice(0, 4).map(b => `• ID ${escapeHtml(b.itemId || '-')} (Part ${escapeHtml(b.partNo || '-')}, ${b.qty.toLocaleString()} ชิ้น)`).join('<br>');
+        const moreTxt = existing.length > 4 ? `<br>...และอีก ${existing.length - 4} รายการ` : '';
+        preview.className = 'rounded-2xl p-3.5 text-xs border bg-sky-50 border-sky-200 text-sky-950 space-y-1';
         preview.innerHTML = `
-          <div class="font-extrabold">📦 ปลายทาง: ${escapeHtml(formatLocation(destKey))}</div>
-          <div>ปัจจุบันมีวางอยู่แล้ว <b>${destItems.length} รายการ</b> (รวม ${destQty.toLocaleString()} ชิ้น) — สามารถวางเพิ่มบนชั้นนี้ตามหน้างานจริงได้</div>
-          <div class="space-y-1 pt-0.5">${previewList}${destItems.length > 4 ? `<div class="text-[11px] text-emerald-700">... และอีก ${destItems.length - 4} รายการ</div>` : ''}</div>
+          <div class="font-extrabold">📦 ปลายทาง: ${formatLocation(destKey)} (มีอยู่แล้ว ${existing.length} รายการ • รวม ${sumQty.toLocaleString()} ชิ้น)</div>
+          <div class="text-[11px] text-sky-800 leading-relaxed">${listPreview}${moreTxt}</div>
+          <div class="text-[11px] font-bold text-emerald-700 pt-0.5">✓ ระบบจัดเก็บอิสระตามหน้างานจริง — กดยืนยันเพื่อวางเพิ่มบนชั้นนี้ได้เลย</div>
         `;
       }
     }
 
-    function openMoveRackModal(sourceSlotKey, batchId, isPutAway = true) {
+    function openMoveRackModal(sourceSlotKey, batchId, isPutAway = true, groupId = null) {
       if (!requireEditPermission(false)) return;
-      const item = getItemsInSlot(sourceSlotKey).find(x => x.batchId === batchId);
-      if (!item) return;
+      const isGroup = Boolean(groupId);
+      const members = isGroup ? getGroupMembersInSlot(sourceSlotKey, groupId) : [];
+      const item = !isGroup ? getItemsInSlot(sourceSlotKey).find(x => x.batchId === batchId) : null;
+      if (isGroup && members.length === 0) return;
+      if (!isGroup && !item) return;
 
       const parsed = parseSlotKey(sourceSlotKey);
       moveRackState = {
         sourceSlotKey,
-        batchId,
+        batchId: isGroup ? null : batchId,
+        groupId: isGroup ? groupId : null,
         destLevel: parsed.type === 'rack' ? parsed.level : 'L1'
       };
 
-      document.getElementById('moveRackTitle').textContent = isPutAway ? '⬆️ นำไปเก็บชั้นวาง (Rack)' : '⇄ ย้ายไปชั้นวางอื่น (Rack)';
-      document.getElementById('moveRackItemInfo').textContent = `ID: ${item.itemId || '-'} • Part ${item.partNo || '-'} (${item.qty.toLocaleString()} ชิ้น)`;
-      document.getElementById('btnConfirmMoveRack').textContent = isPutAway ? '⬆️ ยืนยันนำไปเก็บชั้น' : '⇄ ยืนยันย้ายชั้น';
+      document.getElementById('moveRackTitle').textContent = isGroup
+        ? (isPutAway ? '⬆️ นำก้อนรวมไปเก็บชั้นวาง (Rack)' : '⇄ ย้ายก้อนรวมไปชั้นอื่น')
+        : (isPutAway ? '⬆️ นำไปเก็บชั้นวาง (Rack)' : '⇄ ย้ายชั้นวางสินค้า');
+
+      if (isGroup) {
+        const sumQty = members.reduce((s, m) => s + m.qty, 0);
+        document.getElementById('moveRackItemInfo').textContent = `🔗 ก้อนรวม ${members.length} ไอดี (${members.map(m => m.itemId).join(', ')}) • Part ${members[0].partNo} • รวม ${sumQty.toLocaleString()} ชิ้น`;
+      } else {
+        document.getElementById('moveRackItemInfo').textContent = `ID: ${item.itemId || '-'} • Part ${item.partNo || '-'} (${item.qty.toLocaleString()} ชิ้น)`;
+      }
+
+      document.getElementById('btnConfirmMoveRack').textContent = isPutAway
+        ? '⬆️ ยืนยันนำไปเก็บชั้น'
+        : '⇄ ยืนยันย้ายชั้นวาง';
 
       if (parsed.type === 'rack' && rackMap[parsed.rackId]) {
-        const r = rackMap[parsed.rackId];
-        document.getElementById('moveRow').value = r.row;
-        document.getElementById('moveBay').value = String(r.bay);
+        document.getElementById('moveRow').value = rackMap[parsed.rackId].row;
+        document.getElementById('moveBay').value = String(rackMap[parsed.rackId].bay);
       } else {
         document.getElementById('moveRow').value = 'A';
         document.getElementById('moveBay').value = '1';
       }
 
       updateMoveRackLevelButtons();
-      updateMoveRackPreview();
+      renderMoveRackDestPreview();
       document.getElementById('moveRackModal').classList.remove('hidden');
     }
 
@@ -3270,22 +3777,39 @@
       document.getElementById('moveRackModal').classList.add('hidden');
     }
 
-    document.getElementById('moveRow').addEventListener('change', updateMoveRackPreview);
-    document.getElementById('moveBay').addEventListener('change', updateMoveRackPreview);
-    document.querySelectorAll('.level-pick-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        moveRackState.destLevel = btn.dataset.pickLevel;
-        updateMoveRackLevelButtons();
-        updateMoveRackPreview();
-      });
-    });
-
     document.getElementById('btnConfirmMoveRack').addEventListener('click', async () => {
-      const { sourceSlotKey, batchId } = moveRackState;
-      const destKey = getSelectedMoveRackDestKey();
-      if (!sourceSlotKey || !destKey || destKey === sourceSlotKey) return;
+      const { sourceSlotKey, batchId, groupId, destLevel } = moveRackState;
+      const row = document.getElementById('moveRow').value;
+      const bay = document.getElementById('moveBay').value;
+      const rackId = `${row}${bay}`;
+      const destSlotKey = makeRackLevelKey(rackId, destLevel || 'L1');
+      if (destSlotKey === sourceSlotKey) return;
 
       const srcItems = getItemsInSlot(sourceSlotKey);
+
+      if (groupId) {
+        const groupMembers = srcItems.filter(x => cleanStr(x.groupId) === groupId);
+        if (groupMembers.length === 0) return;
+
+        const remSrc = srcItems.filter(x => cleanStr(x.groupId) !== groupId);
+        if (remSrc.length === 0) delete inventory[sourceSlotKey];
+        else inventory[sourceSlotKey] = normalizeSlotData({ batches: remSrc });
+
+        inventory[destSlotKey] = normalizeSlotData({ batches: [...getItemsInSlot(destSlotKey), ...groupMembers] });
+
+        closeMoveRackModal();
+        if (rackMap[rackId]) {
+          const r = rackMap[rackId];
+          focusWorldPoint(r.wx + r.w / 2, r.wy + r.d / 2);
+          flashRackId = r.id;
+          flashUntil = performance.now() + 2600;
+        }
+
+        const ok = await syncMoveGroup({ groupId, toSlotKey: destSlotKey });
+        if (ok) showToast(`ย้ายก้อนรวม Part ${groupMembers[0].partNo} (${groupMembers.length} ไอดี) ไปที่ ${formatLocation(destSlotKey)} เรียบร้อย`, 'success');
+        return;
+      }
+
       const targetItem = srcItems.find(x => x.batchId === batchId);
       if (!targetItem) return;
 
@@ -3293,111 +3817,262 @@
       if (remSrc.length === 0) delete inventory[sourceSlotKey];
       else inventory[sourceSlotKey] = normalizeSlotData({ batches: remSrc });
 
-      const destItems = [...getItemsInSlot(destKey), { ...targetItem, updatedAt: new Date().toISOString() }];
-      inventory[destKey] = normalizeSlotData({ batches: destItems });
+      const movedItem = { ...targetItem, groupId: '', updatedAt: new Date().toISOString() };
+      inventory[destSlotKey] = normalizeSlotData({ batches: [...getItemsInSlot(destSlotKey), movedItem] });
 
       closeMoveRackModal();
-      const ok = await syncMoveItem({ batchId: targetItem.batchId, itemId: targetItem.itemId, toSlotKey: destKey });
-      if (ok) showToast(`ย้าย ID ${targetItem.itemId} ไปที่ ${formatLocation(destKey)} เรียบร้อย`, 'success');
+      if (rackMap[rackId]) {
+        const r = rackMap[rackId];
+        focusWorldPoint(r.wx + r.w / 2, r.wy + r.d / 2);
+        flashRackId = r.id;
+        flashUntil = performance.now() + 2600;
+      }
+
+      const ok = await syncMoveItem({
+        batchId: targetItem.batchId,
+        itemId: targetItem.itemId,
+        toSlotKey: destSlotKey
+      });
+      if (ok) showToast(`ย้าย ID ${targetItem.itemId} ไปที่ ${formatLocation(destSlotKey)} เรียบร้อย`, 'success');
     });
 
     /*************************************************************************
-     * 13. MODAL 6 (PARTIAL PICK / SELL OUT) & MODAL 7 (HOLD <-> INBOUND)
+     * 13. MODAL 6 & 7: PARTIAL PICK (แบ่งเอาออก) & ZONE TRANSFER (HOLD <-> INBOUND)
      *************************************************************************/
-    function openPartialPickModal(slotKey, batchId) {
+    function getPartialPickLimit() {
+      const { slotKey, groupId, maxQty } = partialPickState;
+      if (!groupId) return maxQty;
+      const selVal = document.getElementById('partialPickMemberSelect').value;
+      const members = getGroupMembersInSlot(slotKey, groupId);
+      if (selVal === '__FIFO__') return members.reduce((s, m) => s + m.qty, 0);
+      const chosen = members.find(m => m.batchId === selVal);
+      return chosen ? chosen.qty : 0;
+    }
+
+    function updatePartialPickHint() {
+      const input = document.getElementById('partialPickQtyInput');
+      const hint = document.getElementById('partialPickHint');
+      const take = Math.floor(Number(input.value) || 0);
+      const max = getPartialPickLimit();
+      input.max = String(Math.max(1, max));
+
+      if (take <= 0 || take > max) {
+        hint.className = 'text-[11px] text-rose-600 font-bold mt-1.5';
+        hint.textContent = `กรุณาระบุจำนวนระหว่าง 1 ถึง ${max.toLocaleString()} ชิ้น`;
+        return;
+      }
+
+      if (partialPickState.groupId) {
+        const selVal = document.getElementById('partialPickMemberSelect').value;
+        const members = getGroupMembersInSlot(partialPickState.slotKey, partialPickState.groupId);
+        if (selVal === '__FIFO__') {
+          let remTake = take;
+          const lines = members.map(m => {
+            if (remTake <= 0) return `• ID ${escapeHtml(m.itemId)}: คงเดิม ${m.qty.toLocaleString()} ชิ้น`;
+            const cut = Math.min(m.qty, remTake);
+            remTake -= cut;
+            const left = m.qty - cut;
+            return left > 0
+              ? `• ID ${escapeHtml(m.itemId)}: ตัด ${cut.toLocaleString()} → <b>เหลือ ${left.toLocaleString()} ชิ้น</b>`
+              : `• ID ${escapeHtml(m.itemId)}: ตัด ${cut.toLocaleString()} → <b class="text-rose-600">หมด (นำออก)</b>`;
+          });
+          hint.className = 'text-[11px] text-purple-900 bg-purple-50 border border-purple-200 rounded-xl p-2.5 mt-1.5 space-y-0.5';
+          hint.innerHTML = `<div class="font-extrabold">แผนตัดยอดแบบ FIFO (สอบกลับรายไอดี):</div>${lines.join('<br>')}`;
+          return;
+        } else {
+          const chosen = members.find(m => m.batchId === selVal);
+          if (chosen) {
+            const left = chosen.qty - take;
+            hint.className = 'text-[11px] text-emerald-800 font-bold mt-1.5';
+            hint.textContent = left > 0
+              ? `ตัดจาก ID ${chosen.itemId}: คงเหลือ ${left.toLocaleString()} ชิ้น (ไอดีอื่นในก้อนคงเดิม)`
+              : `ตัด ID ${chosen.itemId} ออกหมด (ไอดีอื่นที่เหลือในก้อนยังอยู่ครบ)`;
+            return;
+          }
+        }
+      }
+
+      if (take === max) {
+        hint.className = 'text-[11px] text-amber-700 font-bold mt-1.5';
+        hint.textContent = 'ตัดออกครบทั้งหมด — รายการนี้จะถูกเอาออกจากพื้นที่ทันที';
+      } else {
+        hint.className = 'text-[11px] text-emerald-700 font-bold mt-1.5';
+        hint.textContent = `ยอดคงเหลือหลังตัดออก: ${(max - take).toLocaleString()} ชิ้น (คงเลขไอดีเดิม)`;
+      }
+    }
+
+    function openPartialPickModal(slotKey, batchId, groupId = null) {
       if (!requireEditPermission(false)) return;
-      const item = getItemsInSlot(slotKey).find(x => x.batchId === batchId);
-      if (!item) return;
-      partialPickState = { slotKey, batchId, maxQty: item.qty };
-      document.getElementById('partialPickSub').textContent = `ID: ${item.itemId || '-'} • Part ${item.partNo || '-'} (${formatLocation(slotKey)})`;
-      const inp = document.getElementById('partialPickQtyInput');
-      inp.value = '';
-      inp.max = item.qty;
-      document.getElementById('partialPickHint').textContent = `ยอดคงเหลือปัจจุบัน: ${item.qty.toLocaleString()} ชิ้น (กรอก 1 – ${item.qty.toLocaleString()} ชิ้น)`;
+      const isGroup = Boolean(groupId);
+      const groupBox = document.getElementById('partialPickGroupBox');
+      const memberSel = document.getElementById('partialPickMemberSelect');
+      const input = document.getElementById('partialPickQtyInput');
+
+      if (isGroup) {
+        const members = getGroupMembersInSlot(slotKey, groupId);
+        if (members.length === 0) return;
+        const totalQty = members.reduce((s, m) => s + m.qty, 0);
+        partialPickState = { slotKey, batchId: null, groupId, maxQty: totalQty };
+
+        document.getElementById('partialPickSub').textContent = `🔗 ก้อนรวม Part ${members[0].partNo} (${members.length} ไอดี • รวม ${totalQty.toLocaleString()} ชิ้น)`;
+        memberSel.innerHTML = [
+          `<option value="__FIFO__">⚡ ตัดอัตโนมัติแบบ FIFO (ไล่จากไอดีแรก • รวมสูงสุด ${totalQty.toLocaleString()} ชิ้น)</option>`,
+          ...members.map((m, idx) => `<option value="${escapeHtml(m.batchId)}">#${idx + 1} ตัดเฉพาะ ID: ${escapeHtml(m.itemId)} (มี ${m.qty.toLocaleString()} ชิ้น • Lot: ${escapeHtml(m.lot || '-')})</option>`)
+        ].join('');
+        memberSel.value = '__FIFO__';
+        groupBox.classList.remove('hidden');
+        input.min = '1';
+        input.max = String(totalQty);
+        input.value = String(Math.min(1, totalQty));
+      } else {
+        const item = getItemsInSlot(slotKey).find(x => x.batchId === batchId);
+        if (!item) return;
+        partialPickState = { slotKey, batchId, groupId: null, maxQty: item.qty };
+        document.getElementById('partialPickSub').textContent = `ID: ${item.itemId || '-'} • Part ${item.partNo || '-'} (มี ${item.qty.toLocaleString()} ชิ้น)`;
+        groupBox.classList.add('hidden');
+        input.min = '1';
+        input.max = String(item.qty);
+        input.value = String(Math.min(1, item.qty));
+      }
+
+      updatePartialPickHint();
       document.getElementById('partialPickModal').classList.remove('hidden');
-      setTimeout(() => inp.focus(), 60);
+      setTimeout(() => { input.focus(); input.select(); }, 60);
     }
 
     function closePartialPickModal() {
       document.getElementById('partialPickModal').classList.add('hidden');
     }
 
-    document.getElementById('partialPickQtyInput').addEventListener('input', (e) => {
-      const val = Math.floor(Number(e.target.value) || 0);
-      const hint = document.getElementById('partialPickHint');
-      if (val <= 0) {
-        hint.textContent = `ยอดคงเหลือปัจจุบัน: ${partialPickState.maxQty.toLocaleString()} ชิ้น`;
-      } else if (val > partialPickState.maxQty) {
-        hint.textContent = `⚠️ กรอกเกินยอดคงเหลือ (สูงสุด ${partialPickState.maxQty.toLocaleString()} ชิ้น)`;
-      } else {
-        const left = partialPickState.maxQty - val;
-        hint.textContent = left > 0
-          ? `หลังเอาออก ${val.toLocaleString()} ชิ้น จะเหลือ ${left.toLocaleString()} ชิ้น (คงเลขไอดีเดิม)`
-          : `เอาออกทั้งหมด ${val.toLocaleString()} ชิ้น (รายการนี้จะถูกลบออกจากชั้น)`;
-      }
+    document.getElementById('partialPickQtyInput').addEventListener('input', updatePartialPickHint);
+    document.getElementById('partialPickMemberSelect').addEventListener('change', () => {
+      const max = getPartialPickLimit();
+      const input = document.getElementById('partialPickQtyInput');
+      if (Number(input.value) > max) input.value = String(Math.max(1, max));
+      updatePartialPickHint();
     });
 
     document.getElementById('btnConfirmPartialPick').addEventListener('click', async () => {
-      const take = Math.floor(Number(document.getElementById('partialPickQtyInput').value) || 0);
-      if (take <= 0 || take > partialPickState.maxQty) {
-        showToast(`กรุณากรอกจำนวนระหว่าง 1 ถึง ${partialPickState.maxQty.toLocaleString()} ชิ้น`, 'warning');
+      const { slotKey, batchId, groupId } = partialPickState;
+      const maxLimit = getPartialPickLimit();
+      const takeQty = Math.floor(Number(document.getElementById('partialPickQtyInput').value) || 0);
+      if (takeQty <= 0 || takeQty > maxLimit) {
+        showToast(`กรุณาระบุจำนวนระหว่าง 1 ถึง ${maxLimit.toLocaleString()} ชิ้น`, 'error');
         return;
       }
 
-      const { slotKey, batchId } = partialPickState;
       const items = getItemsInSlot(slotKey);
-      let targetItemId = '';
-      let leftQty = 0;
-      const next = [];
 
-      items.forEach(b => {
-        if (b.batchId !== batchId) {
-          next.push(b);
+      if (groupId) {
+        const selVal = document.getElementById('partialPickMemberSelect').value;
+        const isFifo = selVal === '__FIFO__';
+        const members = getGroupMembersInSlot(slotKey, groupId);
+        const others = items.filter(x => cleanStr(x.groupId) !== groupId);
+        const nextMembers = [];
+
+        if (isFifo) {
+          let remTake = takeQty;
+          members.forEach(m => {
+            if (remTake > 0) {
+              const cut = Math.min(m.qty, remTake);
+              remTake -= cut;
+              if (m.qty - cut > 0) nextMembers.push({ ...m, qty: m.qty - cut });
+            } else {
+              nextMembers.push(m);
+            }
+          });
         } else {
-          targetItemId = b.itemId || '-';
-          leftQty = b.qty - take;
-          if (leftQty > 0) {
-            next.push({ ...b, qty: leftQty, updatedAt: new Date().toISOString() });
-          }
+          members.forEach(m => {
+            if (m.batchId === selVal) {
+              if (m.qty - takeQty > 0) nextMembers.push({ ...m, qty: m.qty - takeQty });
+            } else {
+              nextMembers.push(m);
+            }
+          });
         }
-      });
 
-      if (next.length === 0) delete inventory[slotKey];
-      else inventory[slotKey] = normalizeSlotData({ batches: next });
+        const nextAll = [...others, ...nextMembers];
+        if (nextAll.length === 0) delete inventory[slotKey];
+        else inventory[slotKey] = normalizeSlotData({ batches: nextAll });
+
+        closePartialPickModal();
+        const ok = await syncPickGroup({
+          groupId,
+          pickAll: nextMembers.length === 0,
+          mode: isFifo ? 'fifo' : 'specific',
+          targetBatchId: isFifo ? '' : selVal,
+          takeQty
+        });
+        if (ok) showToast(`ตัดยอดออก ${takeQty.toLocaleString()} ชิ้นจากก้อนรวมเรียบร้อย`, 'success');
+        return;
+      }
+
+      const target = items.find(x => x.batchId === batchId);
+      if (!target) return;
+
+      const remainQty = target.qty - takeQty;
+      const nextItems = remainQty > 0
+        ? items.map(x => x.batchId === batchId ? { ...x, qty: remainQty, updatedAt: new Date().toISOString() } : x)
+        : items.filter(x => x.batchId !== batchId);
+
+      if (nextItems.length === 0) delete inventory[slotKey];
+      else inventory[slotKey] = normalizeSlotData({ batches: nextItems });
 
       closePartialPickModal();
-      const ok = await syncPickItem({ batchId, itemId: targetItemId, takeQty: take, pickAll: leftQty <= 0 });
+      const ok = await syncPickItem({
+        batchId: target.batchId,
+        itemId: target.itemId,
+        takeQty,
+        pickAll: remainQty <= 0
+      });
       if (ok) {
         showToast(
-          leftQty > 0
-            ? `เอาออก ${take.toLocaleString()} ชิ้น (ID ${targetItemId} เหลือ ${leftQty.toLocaleString()} ชิ้น)`
-            : `เอา ID ${targetItemId} ออกทั้งหมด (${take.toLocaleString()} ชิ้น) เรียบร้อย`,
+          remainQty > 0
+            ? `ตัดออก ${takeQty.toLocaleString()} ชิ้นแล้ว (ID ${target.itemId} คงเหลือ ${remainQty.toLocaleString()} ชิ้น)`
+            : `เอาสินค้า ID ${target.itemId} ออกทั้งหมดเรียบร้อย`,
           'success'
         );
       }
     });
 
-    function openZoneTransferModal(sourceSlotKey, batchId, targetSlotKey) {
+    function openZoneTransferModal(sourceSlotKey, batchId, targetSlotKey, groupId = null) {
       if (!requireEditPermission(false)) return;
-      const item = getItemsInSlot(sourceSlotKey).find(x => x.batchId === batchId);
-      if (!item) return;
-      zoneTransferState = { sourceSlotKey, batchId, targetSlotKey };
+      const isGroup = Boolean(groupId);
+      const members = isGroup ? getGroupMembersInSlot(sourceSlotKey, groupId) : [];
+      const item = !isGroup ? getItemsInSlot(sourceSlotKey).find(x => x.batchId === batchId) : null;
+      if (isGroup && members.length === 0) return;
+      if (!isGroup && !item) return;
+
+      zoneTransferState = {
+        sourceSlotKey,
+        batchId: isGroup ? null : batchId,
+        groupId: isGroup ? groupId : null,
+        targetSlotKey
+      };
 
       const toHold = targetSlotKey === SLOT_HOLD;
       document.getElementById('zoneTransferHeader').className = toHold
         ? 'bg-rose-600 text-white px-5 py-3.5 flex items-center justify-between'
         : 'bg-indigo-600 text-white px-5 py-3.5 flex items-center justify-between';
       document.getElementById('zoneTransferTitle').textContent = toHold
-        ? '⛔ ย้ายไปพื้นที่ HOLD (กักกันปัญหาคุณภาพ)'
-        : '↩️ ย้ายจาก HOLD กลับพื้นที่รอรับเข้า';
-      document.getElementById('zoneTransferSub').textContent = `ID: ${item.itemId || '-'} • Part ${item.partNo || '-'} (${item.qty.toLocaleString()} ชิ้น)`;
+        ? (isGroup ? '⛔ ย้ายทั้งก้อนรวมไปพื้นที่ HOLD' : '⛔ ย้ายไปพื้นที่ HOLD (กักกันปัญหาคุณภาพ)')
+        : (isGroup ? '↩️ ย้ายทั้งก้อนรวมกลับพื้นที่รอรับเข้า' : '↩️ ย้ายจาก HOLD กลับพื้นที่รอรับเข้า');
+
+      if (isGroup) {
+        const sumQty = members.reduce((s, m) => s + m.qty, 0);
+        document.getElementById('zoneTransferSub').textContent = `🔗 ก้อนรวม ${members.length} ไอดี (${members.map(m => m.itemId).join(', ')}) • Part ${members[0].partNo} • รวม ${sumQty.toLocaleString()} ชิ้น`;
+        document.getElementById('zoneTransferRemarkInput').value = members.map(m => m.remark).filter(Boolean)[0] || '';
+      } else {
+        document.getElementById('zoneTransferSub').textContent = `ID: ${item.itemId || '-'} • Part ${item.partNo || '-'} (${item.qty.toLocaleString()} ชิ้น)`;
+        document.getElementById('zoneTransferRemarkInput').value = item.remark || '';
+      }
+
       document.getElementById('zoneTransferDesc').textContent = toHold
-        ? `ชิ้นงานจะถูกย้ายออกจาก ${formatLocation(sourceSlotKey)} ไปพักไว้ในพื้นที่ HOLD เพื่อรอตรวจสอบ/ตัดสินใจ`
-        : 'ชิ้นงานจะถูกย้ายจากพื้นที่ HOLD กลับไปยังพื้นที่รอรับเข้า (INBOUND) เพื่อรอจัดเก็บขึ้นชั้นวางต่อไป';
+        ? `${isGroup ? 'ก้อนรวมทั้งหมด (ครบทุกไอดี)' : 'ชิ้นงาน'}จะถูกย้ายออกจาก ${formatLocation(sourceSlotKey)} ไปพักไว้ในพื้นที่ HOLD เพื่อรอตรวจสอบ/ตัดสินใจ`
+        : `${isGroup ? 'ก้อนรวมทั้งหมด (ครบทุกไอดี)' : 'ชิ้นงาน'}จะถูกย้ายจากพื้นที่ HOLD กลับไปยังพื้นที่รอรับเข้า (INBOUND) เพื่อรอจัดเก็บขึ้นชั้นวางต่อไป`;
       document.getElementById('zoneTransferRemarkLabel').textContent = toHold
         ? 'Remark / สาเหตุที่ HOLD (แนะนำให้ระบุ)'
         : 'Remark / ผลการตัดสินใจ (แก้ไขได้)';
-      document.getElementById('zoneTransferRemarkInput').value = item.remark || '';
 
       const btn = document.getElementById('btnConfirmZoneTransfer');
       btn.textContent = toHold ? '⛔ ยืนยันย้ายไป HOLD' : '↩️ ยืนยันย้ายไปรอรับเข้า';
@@ -3414,19 +4089,44 @@
     }
 
     document.getElementById('btnConfirmZoneTransfer').addEventListener('click', async () => {
-      const { sourceSlotKey, batchId, targetSlotKey } = zoneTransferState;
+      const { sourceSlotKey, batchId, groupId, targetSlotKey } = zoneTransferState;
       const srcItems = getItemsInSlot(sourceSlotKey);
+      const updatedRemark = cleanStr(document.getElementById('zoneTransferRemarkInput').value);
+
+      if (groupId) {
+        const groupMembers = srcItems.filter(x => cleanStr(x.groupId) === groupId);
+        if (groupMembers.length === 0) return;
+
+        const remSrc = srcItems.filter(x => cleanStr(x.groupId) !== groupId);
+        if (remSrc.length === 0) delete inventory[sourceSlotKey];
+        else inventory[sourceSlotKey] = normalizeSlotData({ batches: remSrc });
+
+        const movedMembers = groupMembers.map(m => ({ ...m, remark: updatedRemark }));
+        inventory[targetSlotKey] = normalizeSlotData({ batches: [...getItemsInSlot(targetSlotKey), ...movedMembers] });
+
+        closeZoneTransferModal();
+        const ok = await syncMoveGroup({ groupId, toSlotKey: targetSlotKey, remark: updatedRemark });
+        if (ok) {
+          showToast(
+            targetSlotKey === SLOT_HOLD
+              ? `ย้ายก้อนรวม Part ${groupMembers[0].partNo} (${groupMembers.length} ไอดี) ไปพื้นที่ HOLD เรียบร้อย`
+              : `ย้ายก้อนรวม Part ${groupMembers[0].partNo} (${groupMembers.length} ไอดี) กลับพื้นที่รอรับเข้าเรียบร้อย`,
+            'success'
+          );
+        }
+        return;
+      }
+
       const targetItem = srcItems.find(x => x.batchId === batchId);
       if (!targetItem) return;
 
-      const updatedRemark = cleanStr(document.getElementById('zoneTransferRemarkInput').value);
       const remSrc = srcItems.filter(x => x.batchId !== batchId);
       if (remSrc.length === 0) delete inventory[sourceSlotKey];
       else inventory[sourceSlotKey] = normalizeSlotData({ batches: remSrc });
 
       const destItems = [
         ...getItemsInSlot(targetSlotKey),
-        { ...targetItem, remark: updatedRemark, updatedAt: new Date().toISOString() }
+        { ...targetItem, groupId: '', remark: updatedRemark, updatedAt: new Date().toISOString() }
       ];
       inventory[targetSlotKey] = normalizeSlotData({ batches: destItems });
 
@@ -3448,49 +4148,206 @@
     });
 
     /*************************************************************************
+     * 13B. MODAL 7B: GROUP SAME PART NO. INTO ONE TRACEABLE BUNDLE (GROUP ID)
+     *************************************************************************/
+    function getSelectedMergeItems() {
+      const { slotKey, partNo, selectedBatchIds } = mergeGroupState;
+      if (!slotKey || !partNo) return [];
+      const partLower = cleanStr(partNo).toLowerCase();
+      return getItemsInSlot(slotKey).filter(
+        b => cleanStr(b.partNo).toLowerCase() === partLower && selectedBatchIds.has(b.batchId)
+      );
+    }
+
+    function updateMergePreviewBox() {
+      const selected = getSelectedMergeItems();
+      const totalQty = selected.reduce((s, b) => s + b.qty, 0);
+      document.getElementById('mergeSelectedSummary').textContent = `เลือก ${selected.length} ไอดี • รวม ${totalQty.toLocaleString()} ชิ้น`;
+      document.getElementById('btnConfirmMergeGroup').disabled = selected.length < 2;
+
+      const previewBox = document.getElementById('mergePreviewBox');
+      if (selected.length < 2) {
+        previewBox.innerHTML = `<div class="font-bold text-slate-500">กรุณาติ๊กเลือกอย่างน้อย 2 ไอดีเพื่อดูตัวอย่างก้อนรวม</div>`;
+        return;
+      }
+
+      const breakdownHtml = selected.map((b, idx) =>
+        `<div>${idx + 1}. <b>ID: ${escapeHtml(b.itemId)}</b> = <b>${b.qty.toLocaleString()} ชิ้น</b> <span class="text-purple-700">(Lot: ${escapeHtml(b.lot || '-')} • Die: ${escapeHtml(b.dieMark || '-')})</span></div>`
+      ).join('');
+
+      previewBox.innerHTML = `
+        <div class="font-extrabold text-purple-900">🔗 ตัวอย่างก้อนรวม Part ${escapeHtml(mergeGroupState.partNo)} • ยอดรวม ${totalQty.toLocaleString()} ชิ้น</div>
+        <div class="space-y-0.5 pl-1">${breakdownHtml}</div>
+        <div class="text-[11px] text-emerald-700 font-bold pt-1 border-t border-purple-200">
+          ✓ คงเลขไอดีถาวรและยอดแยกของแต่ละไอดีไว้ในฐานข้อมูลครบทุกตัว สอบกลับและแยกกลุ่มได้ทุกเมื่อ
+        </div>
+      `;
+    }
+
+    function renderMergeChecklist() {
+      const { slotKey, partNo, selectedBatchIds } = mergeGroupState;
+      const partLower = cleanStr(partNo).toLowerCase();
+      const items = getItemsInSlot(slotKey).filter(b => cleanStr(b.partNo).toLowerCase() === partLower);
+
+      const listEl = document.getElementById('mergeChecklist');
+      listEl.innerHTML = items.map(b => {
+        const checked = selectedBatchIds.has(b.batchId);
+        return `
+          <label class="flex items-center justify-between gap-2 bg-white border ${checked ? 'border-purple-400 bg-purple-50/40' : 'border-slate-200'} rounded-xl px-3 py-2 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" data-merge-chk="${escapeHtml(b.batchId)}" ${checked ? 'checked' : ''}
+                class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 shrink-0" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-extrabold text-slate-900 font-mono">ID: ${escapeHtml(b.itemId || '-')}</span>
+                  ${b.groupId ? `<span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">🔗 อยู่ในกลุ่มแล้ว</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 truncate">
+                  ${b.customer ? `${escapeHtml(b.customer)} • ` : ''}Lot: ${escapeHtml(b.lot || '-')} • Die: ${escapeHtml(b.dieMark || '-')}${b.remark ? ` • ${escapeHtml(b.remark)}` : ''}
+                </div>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-0.5 shrink-0">${b.qty.toLocaleString()} ชิ้น</span>
+          </label>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-merge-chk]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const bid = chk.dataset.mergeChk;
+          if (chk.checked) mergeGroupState.selectedBatchIds.add(bid);
+          else mergeGroupState.selectedBatchIds.delete(bid);
+          renderMergeChecklist();
+          updateMergePreviewBox();
+        });
+      });
+    }
+
+    function openMergeGroupModal(slotKey) {
+      if (!requireEditPermission(false)) return;
+      const groups = getMergeablePartsInSlot(slotKey);
+      if (groups.length === 0) {
+        showToast('ยังไม่มี Part No. ที่แยกอยู่ตั้งแต่ 2 ก้อน/ไอดีขึ้นไปในพื้นที่นี้', 'info');
+        return;
+      }
+
+      mergeGroupState.slotKey = slotKey;
+      mergeGroupState.partNo = groups[0].partNo;
+      mergeGroupState.selectedBatchIds = new Set(groups[0].items.map(b => b.batchId));
+
+      document.getElementById('mergeGroupSub').textContent = `พื้นที่: ${formatLocation(slotKey)} • คงเลขไอดีและยอดเดิมของทุกตัวไว้ครบถ้วน`;
+      const errBox = document.getElementById('mergeGroupError');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+
+      const sel = document.getElementById('mergePartSelect');
+      sel.innerHTML = groups.map(g => {
+        const sumQty = g.items.reduce((s, b) => s + b.qty, 0);
+        return `<option value="${escapeHtml(g.partNo)}">Part ${escapeHtml(g.partNo)} (${g.items.length} ไอดี • รวม ${sumQty.toLocaleString()} ชิ้น)</option>`;
+      }).join('');
+      sel.value = mergeGroupState.partNo;
+
+      renderMergeChecklist();
+      updateMergePreviewBox();
+      document.getElementById('mergeGroupModal').classList.remove('hidden');
+    }
+
+    function closeMergeGroupModal() {
+      document.getElementById('mergeGroupModal').classList.add('hidden');
+    }
+
+    document.getElementById('mergePartSelect').addEventListener('change', (e) => {
+      const chosenPart = e.target.value;
+      const groups = getMergeablePartsInSlot(mergeGroupState.slotKey);
+      const found = groups.find(g => g.partNo === chosenPart);
+      if (!found) return;
+      mergeGroupState.partNo = found.partNo;
+      mergeGroupState.selectedBatchIds = new Set(found.items.map(b => b.batchId));
+      renderMergeChecklist();
+      updateMergePreviewBox();
+    });
+
+    document.getElementById('btnConfirmMergeGroup').addEventListener('click', async () => {
+      const errBox = document.getElementById('mergeGroupError');
+      errBox.classList.add('hidden');
+
+      const selected = getSelectedMergeItems();
+      if (selected.length < 2) {
+        errBox.textContent = 'กรุณาติ๊กเลือกอย่างน้อย 2 ไอดีเพื่อกรุ๊ปรวมก้อน';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const sk = mergeGroupState.slotKey;
+      const sourceBatchIds = selected.map(b => b.batchId);
+      const existingGroupId = selected.map(b => cleanStr(b.groupId)).find(Boolean) || ('GRP-' + Date.now().toString(36).toUpperCase());
+      const involvedOldGroups = new Set(selected.map(b => cleanStr(b.groupId)).filter(Boolean));
+
+      const updatedSlotItems = getItemsInSlot(sk).map(b => {
+        if (mergeGroupState.selectedBatchIds.has(b.batchId) || (b.groupId && involvedOldGroups.has(cleanStr(b.groupId)))) {
+          return { ...b, groupId: existingGroupId };
+        }
+        return b;
+      });
+      inventory[sk] = normalizeSlotData({ batches: updatedSlotItems });
+
+      const totalQty = selected.reduce((s, b) => s + b.qty, 0);
+      closeMergeGroupModal();
+      const ok = await syncGroupItems({ slotKey: sk, sourceBatchIds, groupId: existingGroupId });
+      if (ok) {
+        showToast(`กรุ๊ปรวม ${selected.length} ไอดี (Part ${mergeGroupState.partNo}) เป็น 1 ก้อน • รวม ${totalQty.toLocaleString()} ชิ้น (สอบกลับรายไอดีได้ครบ)`, 'success');
+      }
+    });
+
+    /*************************************************************************
      * 14. SAMPLE DATA GENERATOR (EXPLICIT CONFIRMATION ONLY)
      *************************************************************************/
     function buildSampleInventory() {
       const t1 = '2026-02-01T08:30:00.000Z';
       const t2 = '2026-02-02T10:15:00.000Z';
       const t3 = '2026-02-03T14:20:00.000Z';
+      const mk = (itemId, partNo, customer, lot, dieMark, qty, remark, updatedAt) => {
+        const id = uid();
+        return { id, batchId: id, itemId, partNo, customer, lot, dieMark, qty, remark, updatedAt };
+      };
       return normalizeInventoryObject({
         [SLOT_INBOUND]: {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '990001', partNo: '051', customer: 'TOYOTA', lot: '260201A', dieMark: 'B', qty: 100, remark: 'บรรจุเสร็จ รอโฟล์คลิฟท์นำไปเก็บชั้น', updatedAt: t2 },
-            { id: uid(), batchId: uid(), itemId: '990002', partNo: '088', customer: 'HONDA', lot: '260202C', dieMark: 'A', qty: 60, remark: 'งานพาเลทใหญ่ 2 Bay', updatedAt: t3 }
+            mk('990001', '051', 'TOYOTA', '260201A', 'B', 100, 'บรรจุเสร็จ รอโฟล์คลิฟท์นำไปเก็บชั้น', t2),
+            mk('990003', '051', 'TOYOTA', '260201B', 'B', 50, 'เศษ Part 051 (ลองกดกรุ๊ปรวมก้อนได้)', t3),
+            mk('990002', '088', 'HONDA', '260202C', 'A', 60, 'งานพาเลทใหญ่ 2 Bay', t3)
           ]
         },
         [SLOT_HOLD]: {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '880001', partNo: '104', customer: 'ISUZU', lot: '260128K', dieMark: 'D2', qty: 45, remark: 'HOLD รอ QC ตรวจสอบรอยขีดข่วนผิวงาน', updatedAt: t2 }
+            mk('880001', '104', 'ISUZU', '260128K', 'D2', 45, 'HOLD รอ QC ตรวจสอบรอยขีดข่วนผิวงาน', t2)
           ]
         },
         'A1|L3': {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '201929', partNo: '051', customer: 'TOYOTA', lot: '23467ZA', dieMark: 'B', qty: 100, remark: 'พาเลทเต็ม STD', updatedAt: t1 },
-            { id: uid(), batchId: uid(), itemId: '201930', partNo: '051', customer: 'TOYOTA', lot: '23468ZB', dieMark: 'B', qty: 80, remark: '', updatedAt: t2 }
+            mk('201929', '051', 'TOYOTA', '23467ZA', 'B', 100, 'พาเลทเต็ม STD', t1),
+            mk('201930', '051', 'TOYOTA', '23468ZB', 'B', 80, '', t2)
           ]
         },
         'A1|L2': {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '202105', partNo: '088', customer: 'HONDA', lot: '24009ZC', dieMark: 'A', qty: 60, remark: '', updatedAt: t2 }
+            mk('202105', '088', 'HONDA', '24009ZC', 'A', 60, '', t2)
           ]
         },
         'A1|L1': {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '300101', partNo: 'DR-12', customer: 'ISUZU', lot: 'L901', dieMark: 'D1', qty: 200, remark: 'ถังเหล็ก ซ้อน 2 ชั้น', updatedAt: t1 },
-            { id: uid(), batchId: uid(), itemId: '300102', partNo: 'DR-15', customer: 'ISUZU', lot: 'L905', dieMark: 'D2', qty: 150, remark: 'ตะกร้าพลาสติก', updatedAt: t3 }
+            mk('300101', 'DR-12', 'ISUZU', 'L901', 'D1', 200, 'ถังเหล็ก ซ้อน 2 ชั้น', t1),
+            mk('300102', 'DR-15', 'ISUZU', 'L905', 'D2', 150, 'ตะกร้าพลาสติก', t3)
           ]
         },
         'D4|L2': {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '405501', partNo: '512', customer: 'TOYOTA', lot: '24501M', dieMark: 'M', qty: 90, remark: '', updatedAt: t3 }
+            mk('405501', '512', 'TOYOTA', '24501M', 'M', 90, '', t3)
           ]
         },
         'H8|L1': {
           batches: [
-            { id: uid(), batchId: uid(), itemId: '509901', partNo: '709', customer: 'MITSUBISHI', lot: '24777K', dieMark: 'K', qty: 120, remark: 'วางพื้น ห้ามซ้อน', updatedAt: t3 }
+            mk('509901', '709', 'MITSUBISHI', '24777K', 'K', 120, 'วางพื้น ห้ามซ้อน', t3)
           ]
         }
       });
@@ -3790,9 +4647,17 @@
       document.getElementById('btnAddInboundItem').addEventListener('click', () => {
         openItemFormModal({ mode: 'add', slotKey: SLOT_INBOUND });
       });
+      document.getElementById('btnMergeInbound').addEventListener('click', () => {
+        openMergeGroupModal(SLOT_INBOUND);
+      });
       document.getElementById('btnAddHoldItem').addEventListener('click', () => {
         openItemFormModal({ mode: 'add', slotKey: SLOT_HOLD });
       });
+      document.getElementById('btnMergeHold').addEventListener('click', () => {
+        openMergeGroupModal(SLOT_HOLD);
+      });
+      document.getElementById('btnCloseMergeGroup').addEventListener('click', closeMergeGroupModal);
+      document.getElementById('btnCancelMergeGroup').addEventListener('click', closeMergeGroupModal);
 
       document.getElementById('btnQuickSync').addEventListener('click', () => cloudPull(true));
       document.getElementById('btnAuthModal').addEventListener('click', () => {
@@ -3801,6 +4666,7 @@
       });
       document.getElementById('btnCloseLogin').addEventListener('click', closeLoginModal);
       document.getElementById('btnCancelLogin').addEventListener('click', closeLoginModal);
+
       document.getElementById('loginForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errEl = document.getElementById('loginError');
@@ -3860,6 +4726,9 @@
         updateSyncUI();
         document.getElementById('cloudModal').classList.remove('hidden');
       });
+      document.getElementById('btnOpenCloudFromWarn').addEventListener('click', () => {
+        document.getElementById('btnCloudModal').click();
+      });
       document.getElementById('btnCloseCloud').addEventListener('click', () => {
         document.getElementById('cloudModal').classList.add('hidden');
       });
@@ -3916,6 +4785,19 @@
       document.getElementById('btnCloseHold').addEventListener('click', closeHoldModal);
       document.getElementById('btnCloseItemForm').addEventListener('click', closeItemFormModal);
       document.getElementById('btnCancelItemForm').addEventListener('click', closeItemFormModal);
+      document.getElementById('btnToggleInboundPicker').addEventListener('click', () => {
+        document.getElementById('inboundPickerList').classList.toggle('hidden');
+      });
+      document.getElementById('fItemId').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const partVal = cleanStr(document.getElementById('fPartNo').value);
+          const qtyVal = cleanStr(document.getElementById('fQty').value);
+          if (!partVal || !qtyVal) {
+            e.preventDefault();
+            document.getElementById('fPartNo').focus();
+          }
+        }
+      });
       document.getElementById('btnCloseMoveRack').addEventListener('click', closeMoveRackModal);
       document.getElementById('btnCancelMoveRack').addEventListener('click', closeMoveRackModal);
       document.getElementById('btnClosePartialPick').addEventListener('click', closePartialPickModal);
